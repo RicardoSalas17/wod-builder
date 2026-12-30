@@ -1,9 +1,9 @@
 'use client';
 
-import { Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { readWodLink } from '@/domain/shared-wod';
 import type { Mark } from '@/domain/workout-run';
 import { Link } from '@/i18n/navigation';
 import { locales } from '@/i18n/routing';
@@ -16,6 +16,7 @@ import { readEarlyInput } from './early-input';
 import { MarksList } from './marks-list';
 import { ResultScreen } from './result-screen';
 import { RunScreen } from './run-screen';
+import { SoundButton } from './sound-button';
 
 type ClockAppProps = {
   copy: ClockCopy;
@@ -32,10 +33,18 @@ const withTransition = (update: () => void): void => {
   document.startViewTransition(() => flushSync(update));
 };
 
+/** Un enlace compartido trae el WOD después del "#". */
+const openSharedWod = (): void => {
+  const wod = readWodLink(location.hash);
+  if (!wod) return;
+  useClockStore.getState().loadWod(wod);
+  // Se quita de la dirección: al recargar no debe pisar lo que ya cambiaste.
+  history.replaceState(history.state, '', location.pathname + location.search);
+};
+
 export const ClockApp = ({ copy, locale }: ClockAppProps) => {
   const [sound] = useState(createClockSound);
   const soundOn = useClockStore((state) => state.sound);
-  const toggleSound = useClockStore((state) => state.toggleSound);
   const run = useClockStore((state) => state.run);
   const result = useClockStore((state) =>
     state.run?.markId
@@ -44,7 +53,13 @@ export const ClockApp = ({ copy, locale }: ClockAppProps) => {
   );
 
   useEffect(() => {
-    void useClockStore.getState().hydrate(readEarlyInput(INITIAL_KIND));
+    void useClockStore
+      .getState()
+      .hydrate(readEarlyInput(INITIAL_KIND))
+      .then(openSharedWod);
+    // Pegar otro enlace con la página ya abierta no la recarga.
+    window.addEventListener('hashchange', openSharedWod);
+    return () => window.removeEventListener('hashchange', openSharedWod);
   }, []);
   useEffect(() => sound.setEnabled(soundOn), [sound, soundOn]);
 
@@ -70,22 +85,7 @@ export const ClockApp = ({ copy, locale }: ClockAppProps) => {
     scrollTo({ top: 0 });
   };
 
-  const soundButton = (
-    <button
-      type="button"
-      className="icon-button"
-      aria-pressed={soundOn}
-      aria-label={copy.soundToggle}
-      title={soundOn ? copy.soundOn : copy.soundOff}
-      onClick={toggleSound}
-    >
-      {soundOn ? (
-        <Volume2 aria-hidden="true" />
-      ) : (
-        <VolumeX aria-hidden="true" />
-      )}
-    </button>
-  );
+  const soundButton = <SoundButton copy={copy} />;
 
   if (run && result) {
     return (

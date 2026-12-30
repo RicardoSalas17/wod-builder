@@ -229,6 +229,16 @@ export const FIELDS: Record<ClockKind, readonly ClockField[]> = {
   tabata: ['work', 'rest', 'rounds'],
 };
 
+/** Mínimo y máximo de cada ajuste. Valen igual para los botones, los enlaces y el chat. */
+export const LIMITS = {
+  forTime: { cap: [60, 90 * 60] },
+  amrap: { duration: [60, 90 * 60] },
+  emom: { every: [15, 600], rounds: [1, 60] },
+  tabata: { work: [5, 300], rest: [5, 300], rounds: [1, 50] },
+} as const satisfies {
+  [K in ClockKind]: Partial<Record<ClockField, readonly [number, number]>>;
+};
+
 const FIRST_CAP_SEC = 10 * 60;
 
 /** Valor de un ajuste: segundos, número de rondas, o null para "sin tope". */
@@ -251,8 +261,11 @@ export const nudge = (
   field: ClockField,
   direction: 1 | -1,
 ): ClockConfig => {
-  const step = (value: number, by: number, min: number, max: number): number =>
-    clamp(value + by * direction, min, max);
+  const step = (
+    value: number,
+    by: number,
+    [min, max]: readonly [number, number],
+  ): number => clamp(value + by * direction, min, max);
 
   switch (config.kind) {
     case 'forTime':
@@ -263,24 +276,36 @@ export const nudge = (
       }
       return config.capSec <= 60 && direction === -1
         ? { ...config, capSec: null }
-        : { ...config, capSec: step(config.capSec, 60, 60, 90 * 60) };
+        : { ...config, capSec: step(config.capSec, 60, LIMITS.forTime.cap) };
     case 'amrap':
       return field === 'duration'
-        ? { ...config, durationSec: step(config.durationSec, 60, 60, 90 * 60) }
+        ? {
+            ...config,
+            durationSec: step(config.durationSec, 60, LIMITS.amrap.duration),
+          }
         : config;
     case 'emom':
       if (field === 'every')
-        return { ...config, everySec: step(config.everySec, 15, 15, 600) };
+        return {
+          ...config,
+          everySec: step(config.everySec, 15, LIMITS.emom.every),
+        };
       return field === 'rounds'
-        ? { ...config, rounds: step(config.rounds, 1, 1, 60) }
+        ? { ...config, rounds: step(config.rounds, 1, LIMITS.emom.rounds) }
         : config;
     case 'tabata':
       if (field === 'work')
-        return { ...config, workSec: step(config.workSec, 5, 5, 300) };
+        return {
+          ...config,
+          workSec: step(config.workSec, 5, LIMITS.tabata.work),
+        };
       if (field === 'rest')
-        return { ...config, restSec: step(config.restSec, 5, 5, 300) };
+        return {
+          ...config,
+          restSec: step(config.restSec, 5, LIMITS.tabata.rest),
+        };
       return field === 'rounds'
-        ? { ...config, rounds: step(config.rounds, 1, 1, 50) }
+        ? { ...config, rounds: step(config.rounds, 1, LIMITS.tabata.rounds) }
         : config;
   }
 };

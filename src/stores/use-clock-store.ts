@@ -13,6 +13,7 @@ import {
 } from '@/domain/clock';
 import { detectClock } from '@/domain/detect-clock';
 import { createId } from '@/domain/ids';
+import type { SharedWod } from '@/domain/shared-wod';
 import {
   createRun,
   elapsedOf,
@@ -66,6 +67,8 @@ type ClockState = {
   finish: () => void;
   close: () => void;
   nudgeReps: (direction: 1 | -1) => void;
+  /** Deja un WOD listo para empezar, sin tocar el que esté corriendo. */
+  loadWod: (wod: SharedWod) => void;
   loadMark: (mark: Mark) => void;
   removeMark: (id: string) => void;
 };
@@ -102,6 +105,17 @@ const withDetection = (
   };
 };
 
+const withWod = (
+  { configs }: ClockState,
+  { name, text, config }: SharedWod,
+): Partial<ClockState> => ({
+  name,
+  text,
+  kind: config.kind,
+  configs: { ...configs, [config.kind]: config },
+  detectedKey: JSON.stringify(detectClock(`${name}\n${text}`)),
+});
+
 const closeRun = (
   run: WorkoutRun,
   marks: Mark[],
@@ -127,7 +141,9 @@ export const useClockStore = create<ClockState>()(
       run: null,
       marks: [],
       hydrate: async (early) => {
-        await useClockStore.persist.rehydrate();
+        // Con el almacenamiento bloqueado (cookies apagadas, o el marco de un
+        // chat) no hay nada que leer, pero el reloj debe funcionar igual.
+        await useClockStore.persist?.rehydrate();
         const { run, setName, setText, setKind } = get();
         if (early.name) setName(early.name);
         if (early.text) setText(early.text);
@@ -217,15 +233,9 @@ export const useClockStore = create<ClockState>()(
               : mark,
           ),
         })),
-      loadMark: ({ name, text, config }) =>
-        set((state) => ({
-          name,
-          text,
-          kind: config.kind,
-          configs: { ...state.configs, [config.kind]: config },
-          detectedKey: JSON.stringify(detectClock(`${name}\n${text}`)),
-          run: null,
-        })),
+      loadWod: (wod) => set((state) => withWod(state, wod)),
+      loadMark: (mark) =>
+        set((state) => ({ ...withWod(state, mark), run: null })),
       removeMark: (id) =>
         set(({ marks }) => ({ marks: marks.filter((mark) => mark.id !== id) })),
     }),
