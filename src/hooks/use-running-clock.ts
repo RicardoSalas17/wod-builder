@@ -81,12 +81,8 @@ export const useClockCues = (run: WorkoutRun, sound: ClockSound): boolean => {
       planned = false;
       clearTimeout(patience);
       patience = setTimeout(() => setWaiting(true), UNLOCK_WAIT_MS);
-      try {
-        await sound.unlock();
-      } catch {
-        return;
-      }
-      if (!active) return;
+      const ready = await sound.unlock();
+      if (!active || !ready) return;
       clearTimeout(patience);
       planned = true;
       setWaiting(false);

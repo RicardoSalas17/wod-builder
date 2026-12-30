@@ -148,7 +148,10 @@ export const ChatClock = () => {
   useEffect(() => {
     // ChatGPT deja su cuadro de texto encima de la pantalla completa, también en
     // computadora. El CSS le aparta lugar por si no viene en los márgenes.
-    document.documentElement.toggleAttribute('data-chatgpt', 'openai' in window);
+    document.documentElement.toggleAttribute(
+      'data-chatgpt',
+      'openai' in window,
+    );
   }, []);
 
   const changeMode = (next: 'inline' | 'fullscreen'): void => {
@@ -222,7 +225,7 @@ export const ChatClock = () => {
               chat={chat}
               value={soundOn ? soundMode : 'off'}
               onChange={chooseSound}
-              onTest={() => void sound.preview()}
+              onTest={sound.preview}
             />
           )
         }

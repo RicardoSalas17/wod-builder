@@ -15,35 +15,22 @@ const TONES: Record<Cue['kind'], { hz: number; seconds: number }> = {
 
 const VOLUME = 0.32;
 
-/** Medio segundo de silencio en WAV. Se arma aquí para no depender de un archivo. */
-const silentClip = (): string => {
-  const rate = 8000;
-  const samples = rate / 2;
-  // En WAV de 8 bits el silencio es 128, no 0.
-  const bytes = new Uint8Array(44 + samples).fill(128, 44);
-  const view = new DataView(bytes.buffer);
-  const write = (at: number, text: string): void =>
-    [...text].forEach((letter, index) => {
-      bytes[at + index] = letter.charCodeAt(0);
-    });
-
-  write(0, 'RIFF');
-  view.setUint32(4, 36 + samples, true);
-  write(8, 'WAVEfmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // mono
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate, true);
-  view.setUint16(32, 1, true);
-  view.setUint16(34, 8, true);
-  write(36, 'data');
-  view.setUint32(40, samples, true);
-  return `data:audio/wav;base64,${btoa(String.fromCharCode(...bytes))}`;
-};
-
 /** El aviso final dura 1.4 s: se suelta el audio hasta que termina. */
 const RELEASE_MS = 2000;
+
+/** Si en este tiempo el audio no arranca, se da por muerto. */
+const STUCK_MS = 1000;
+
+/** El iPhone puede decir que el audio corre cuando en realidad se quedó congelado. */
+const isMoving = async (context: AudioContext): Promise<boolean> => {
+  const from = context.currentTime;
+  const limit = Date.now() + STUCK_MS;
+  while (context.currentTime === from) {
+    if (Date.now() > limit) return false;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return true;
+};
 
 /** Muestra corta para comparar el volumen con la música antes de empezar. */
 const PREVIEW = [
@@ -60,13 +47,13 @@ const PREVIEW = [
 export type SoundMode = 'loud' | 'mix';
 
 export type ClockSound = {
-  /** Se cumple cuando el navegador deja sonar, lo que exige un toque o una tecla. */
-  unlock: () => Promise<void>;
+  /** Dice si ya puede sonar. El navegador lo exige dentro de un toque o una tecla. */
+  unlock: () => Promise<boolean>;
   schedule: (cues: readonly Cue[], elapsedMs: number) => void;
   cancel: () => void;
   setEnabled: (enabled: boolean) => void;
   setMode: (mode: SoundMode) => void;
-  preview: () => Promise<void>;
+  preview: () => Promise<boolean>;
   /** Avisa cuando el teléfono corta el audio (otra app, una llamada) o lo devuelve. */
   watch: (listener: (running: boolean) => void) => () => void;
 };
@@ -77,57 +64,96 @@ export const createClockSound = (): ClockSound => {
   let queue: { node: OscillatorNode; at: number }[] = [];
   let enabled = true;
   let mode: SoundMode = 'loud';
-  let silence: HTMLAudioElement | null = null;
+  /** Elemento por el que sale el sonido cuando el iPhone no deja otra vía. */
+  let speaker: HTMLAudioElement | null = null;
   let inUse = false;
+  let askedAt: number | null = null;
   let notify: ((running: boolean) => void) | null = null;
   let release: ReturnType<typeof setTimeout> | undefined;
 
   // Con el sonido apagado no se toca: en iPhone pausaría la música de la persona.
-  const holdSilence = (): void => {
-    if (!silence || !enabled || !inUse) return;
-    silence.play().catch(() => undefined);
+  const holdSpeaker = async (): Promise<boolean> => {
+    if (!speaker || !enabled || !inUse) return true;
+    try {
+      await speaker.play();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const dropSpeaker = (): void => {
+    const old = speaker;
+    speaker = null;
+    if (!old) return;
+    old.pause();
+    // Pausarlo no basta: mientras tenga audio, el iPhone no suelta la música.
+    old.srcObject = null;
   };
 
   const releaseAfter = (ms: number): void => {
     inUse = false;
     clearTimeout(release);
-    release = setTimeout(() => silence?.pause(), ms);
+    release = setTimeout(() => speaker?.pause(), ms);
   };
 
-  const applyMode = (): void => {
+  /** Le dice al iPhone cómo tratar el sonido. Devuelve si hay que usar un <audio>. */
+  const claimSession = (): boolean => {
     const { audioSession } = navigator as Navigator & {
       audioSession?: { type: string };
     };
-    if (!audioSession) return;
+    if (!audioSession) return false;
     const type = mode === 'loud' ? 'playback' : 'ambient';
     audioSession.type = type;
+    // Dentro de un chat el iPhone ignora esa línea sin avisar: la reserva a marcos
+    // con micrófono.
+    return mode === 'loud' && audioSession.type !== type;
+  };
 
-    // Dentro de un chat el iPhone ignora esa línea sin avisar (la reserva a
-    // marcos con micrófono). Un <audio> en silencio logra lo mismo.
-    if (mode === 'loud' && audioSession.type !== type) {
-      if (!silence) {
-        silence = new Audio(silentClip());
-        silence.loop = true;
-      }
-      holdSilence();
-    } else if (silence) {
-      // Pausarlo no basta: mientras tenga audio, el iPhone no suelta la música.
-      silence.pause();
-      silence.removeAttribute('src');
-      silence.load();
-      silence = null;
+  // El iPhone solo respeta el silencio y el bloqueo en el audio "de página". Si
+  // sale por un <audio>, lo trata como música. Va en vivo y no como archivo:
+  // ChatGPT bloquea los archivos de audio incrustados.
+  const route = (needsSpeaker: boolean): void => {
+    if (!context || !master || (needsSpeaker && speaker)) return;
+    master.disconnect();
+    dropSpeaker();
+    if (!needsSpeaker) {
+      master.connect(context.destination);
+      return;
     }
+    const output = context.createMediaStreamDestination();
+    master.connect(output);
+    const next = new Audio();
+    next.srcObject = output.stream;
+    next.onpause = () => {
+      if (speaker === next && next.paused && inUse && enabled) notify?.(false);
+    };
+    next.onplaying = () => notify?.(true);
+    speaker = next;
+    void holdSpeaker();
+  };
+
+  const discard = (): void => {
+    dropSpeaker();
+    if (context) {
+      context.onstatechange = null;
+      context.close().catch(() => undefined);
+    }
+    context = null;
+    master = null;
+    queue = [];
+    askedAt = null;
   };
 
   const ensure = (): { context: AudioContext; master: GainNode } => {
     if (!context || !master) {
-      applyMode();
+      const needsSpeaker = claimSession();
       const created = new AudioContext();
       created.onstatechange = () => notify?.(created.state === 'running');
       context = created;
-      master = context.createGain();
+      master = created.createGain();
       master.gain.value = enabled ? VOLUME : 0;
-      master.connect(context.destination);
+      route(needsSpeaker);
     }
     return { context, master };
   };
@@ -170,12 +196,24 @@ export const createClockSound = (): ClockSound => {
     queue.push({ node: oscillator, at });
   };
 
-  const unlock = (): Promise<void> => {
-    const audio = ensure();
+  const unlock = async (): Promise<boolean> => {
+    // Tras bloquear el teléfono, el audio puede quedarse sin responder para
+    // siempre. Si ya pasó, este toque se usa para empezar con uno nuevo.
+    if (askedAt !== null && Date.now() - askedAt > STUCK_MS) discard();
+    const audio = ensure().context;
     clearTimeout(release);
     inUse = true;
-    holdSilence();
-    return audio.context.resume();
+    askedAt ??= Date.now();
+    try {
+      const [held] = await Promise.all([holdSpeaker(), audio.resume()]);
+      const moving = await isMoving(audio);
+      if (audio !== context) return false;
+      askedAt = null;
+      if (!moving) discard();
+      return moving && held;
+    } catch {
+      return false;
+    }
   };
 
   return {
@@ -196,14 +234,15 @@ export const createClockSound = (): ClockSound => {
     },
     setMode: (next) => {
       mode = next;
-      if (context) applyMode();
+      if (context) route(claimSession());
     },
     preview: async () => {
-      await unlock();
+      if (!(await unlock())) return false;
       dropPending(0);
       const start = ensure().context.currentTime;
       for (const [kind, delay] of PREVIEW) play(kind, start + delay);
       releaseAfter(PREVIEW[2][1] * 1000 + RELEASE_MS);
+      return true;
     },
     watch: (listener) => {
       notify = listener;
@@ -213,8 +252,8 @@ export const createClockSound = (): ClockSound => {
     },
     setEnabled: (next) => {
       enabled = next;
-      if (next) holdSilence();
-      else silence?.pause();
+      if (next) void holdSpeaker();
+      else speaker?.pause();
       if (context && master) {
         master.gain.setTargetAtTime(
           next ? VOLUME : 0,

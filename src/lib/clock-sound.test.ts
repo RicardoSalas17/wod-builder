@@ -2,21 +2,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createClockSound } from './clock-sound';
 
-type Clip = {
-  loop: boolean;
+type Speaker = {
+  srcObject: unknown;
+  paused: boolean;
   play: () => Promise<void>;
   pause: () => void;
-  removeAttribute: (name: string) => void;
+  onpause: (() => void) | null;
+};
+type Context = {
+  state: string;
+  onstatechange: (() => void) | null;
+  frozen: boolean;
+  destination: object;
+  resume: () => Promise<void>;
+  close: () => Promise<void>;
+};
+type Browser = {
+  speakers: Speaker[];
+  contexts: Context[];
+  /** Por dónde sale el sonido ahora mismo. */
+  output: () => unknown;
 };
 
-type Context = { state: string; onstatechange: (() => void) | null };
+const STREAM = { stream: 'en vivo' };
 
 /** `obeys`: si el iPhone hace caso al ajuste. Dentro de un chat lo ignora. */
-const fakeBrowser = (
-  obeys: boolean | null,
-): { clips: Clip[]; contexts: Context[] } => {
-  const clips: Clip[] = [];
+const fakeBrowser = (obeys: boolean | null): Browser => {
+  const speakers: Speaker[] = [];
   const contexts: Context[] = [];
+  let output: unknown = null;
   let type = 'auto';
   const audioSession = {
     get type() {
@@ -26,9 +40,14 @@ const fakeBrowser = (
       if (obeys) type = next;
     },
   };
-  const node = {
+  const master = {
     gain: { value: 0, setTargetAtTime: vi.fn() },
-    connect: vi.fn(),
+    connect: (target: unknown) => {
+      output = target;
+    },
+    disconnect: () => {
+      output = null;
+    },
   };
   vi.stubGlobal('navigator', obeys === null ? {} : { audioSession });
   vi.stubGlobal(
@@ -36,29 +55,40 @@ const fakeBrowser = (
     class {
       state = 'running';
       onstatechange: (() => void) | null = null;
-      currentTime = 0;
+      frozen = false;
+      time = 0;
       destination = {};
       constructor() {
         contexts.push(this);
       }
-      createGain = () => node;
+      get currentTime() {
+        if (!this.frozen) this.time += 0.01;
+        return this.time;
+      }
+      createGain = () => master;
+      createMediaStreamDestination = () => STREAM;
       resume = async () => undefined;
+      close = vi.fn(async () => undefined);
     },
   );
   vi.stubGlobal(
     'Audio',
     class {
-      loop = false;
-      play = vi.fn(async () => undefined);
-      pause = vi.fn();
-      load = vi.fn();
-      removeAttribute = vi.fn();
+      srcObject: unknown = null;
+      paused = true;
+      onpause: (() => void) | null = null;
+      play = vi.fn(async () => {
+        this.paused = false;
+      });
+      pause = vi.fn(() => {
+        this.paused = true;
+      });
       constructor() {
-        clips.push(this);
+        speakers.push(this);
       }
     },
   );
-  return { clips, contexts };
+  return { speakers, contexts, output: () => output };
 };
 
 beforeEach(() => {
@@ -70,51 +100,68 @@ afterEach(() => {
 });
 
 describe('sonido con el iPhone en silencio', () => {
-  it('sostiene el audio con un clip cuando el ajuste se ignora', async () => {
-    const { clips } = fakeBrowser(false);
-    await createClockSound().unlock();
-    expect(clips).toHaveLength(1);
-    expect(clips[0].loop).toBe(true);
-    expect(clips[0].play).toHaveBeenCalled();
+  it('sale por un <audio> en vivo cuando el ajuste se ignora', async () => {
+    const { speakers, output } = fakeBrowser(false);
+    expect(await createClockSound().unlock()).toBe(true);
+    expect(speakers).toHaveLength(1);
+    expect(speakers[0].srcObject).toBe(STREAM.stream);
+    expect(speakers[0].play).toHaveBeenCalled();
+    expect(output()).toBe(STREAM);
   });
 
   it.each([[true], [null]])(
-    'no agrega nada donde no hace falta (%s)',
+    'sale directo donde no hace falta (%s)',
     async (obeys) => {
-      const { clips } = fakeBrowser(obeys);
+      const { speakers, contexts, output } = fakeBrowser(obeys);
       await createClockSound().unlock();
-      expect(clips).toHaveLength(0);
+      expect(speakers).toHaveLength(0);
+      expect(output()).toBe(contexts[0].destination);
     },
   );
 
   it('no toma el audio del teléfono si el sonido está apagado', async () => {
-    const { clips } = fakeBrowser(false);
+    const { speakers } = fakeBrowser(false);
     const sound = createClockSound();
     sound.setEnabled(false);
     await sound.unlock();
-    expect(clips[0].play).not.toHaveBeenCalled();
+    expect(speakers[0].play).not.toHaveBeenCalled();
   });
 
   it('en modo música no toma el audio del teléfono', async () => {
-    const { clips } = fakeBrowser(false);
+    const { speakers, contexts, output } = fakeBrowser(false);
     const sound = createClockSound();
     sound.setMode('mix');
     await sound.unlock();
-    expect(clips).toHaveLength(0);
+    expect(speakers).toHaveLength(0);
+    expect(output()).toBe(contexts[0].destination);
   });
 
-  it('al cambiar a modo música vacía el clip, no solo lo pausa', async () => {
-    const { clips } = fakeBrowser(false);
+  it('al cambiar de modo cambia la salida y suelta el <audio>', async () => {
+    const { speakers, contexts, output } = fakeBrowser(false);
     const sound = createClockSound();
     await sound.unlock();
     sound.setMode('mix');
-    expect(clips[0].removeAttribute).toHaveBeenCalledWith('src');
+    expect(speakers[0].srcObject).toBeNull();
+    expect(output()).toBe(contexts[0].destination);
     sound.setMode('loud');
-    expect(clips).toHaveLength(2);
-    expect(clips[1].play).toHaveBeenCalled();
+    expect(speakers[1].play).toHaveBeenCalled();
+    expect(output()).toBe(STREAM);
   });
 
-  it('avisa cuando otra app corta el audio y cuando regresa', async () => {
+  it('lo suelta después del aviso final, no antes', async () => {
+    const { speakers } = fakeBrowser(false);
+    const sound = createClockSound();
+    await sound.unlock();
+    sound.cancel();
+    vi.advanceTimersByTime(1500);
+    expect(speakers[0].pause).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(600);
+    expect(speakers[0].pause).toHaveBeenCalled();
+  });
+});
+
+describe('cuando el teléfono corta el audio', () => {
+  it('avisa del corte y del regreso', async () => {
     const { contexts } = fakeBrowser(false);
     const sound = createClockSound();
     const heard = vi.fn();
@@ -132,14 +179,45 @@ describe('sonido con el iPhone en silencio', () => {
     expect(heard).toHaveBeenCalledTimes(2);
   });
 
-  it('lo suelta después del aviso final, no antes', async () => {
-    const { clips } = fakeBrowser(false);
+  it('avisa si otra app pausa el <audio>, pero no si lo pausa el reloj', async () => {
+    const { speakers } = fakeBrowser(false);
+    const sound = createClockSound();
+    const heard = vi.fn();
+    sound.watch(heard);
+    await sound.unlock();
+    speakers[0].paused = true;
+    speakers[0].onpause?.();
+    expect(heard.mock.calls).toEqual([[false]]);
+
+    sound.setEnabled(false);
+    speakers[0].onpause?.();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('un audio congelado se cambia por uno nuevo', async () => {
+    const { contexts } = fakeBrowser(false);
     const sound = createClockSound();
     await sound.unlock();
-    sound.cancel();
-    vi.advanceTimersByTime(1500);
-    expect(clips[0].pause).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(600);
-    expect(clips[0].pause).toHaveBeenCalled();
+    contexts[0].frozen = true;
+    const stuck = sound.unlock();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(await stuck).toBe(false);
+    expect(contexts[0].close).toHaveBeenCalled();
+    expect(await sound.unlock()).toBe(true);
+    expect(contexts).toHaveLength(2);
+  });
+
+  it('un audio que nunca responde no bloquea el siguiente toque', async () => {
+    const { contexts } = fakeBrowser(false);
+    const sound = createClockSound();
+    await sound.unlock();
+    contexts[0].resume = () => new Promise(() => undefined);
+    void sound.unlock();
+    // Dos toques seguidos no deben tirar el que apenas arranca.
+    void sound.unlock();
+    expect(contexts).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(await sound.unlock()).toBe(true);
+    expect(contexts).toHaveLength(2);
   });
 });

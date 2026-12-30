@@ -134,6 +134,7 @@
     "soundLoudHelp": "Plays on silent, but pauses your music.",
     "soundOffHelp": "The clock won’t make a sound.",
     "soundTest": "Test",
+    "soundBlocked": "This chat blocked the sound. Open it in WOD Builder.",
     "loading": "Setting up the clock…",
     "failed": "I couldn’t read this workout. Ask the assistant to try again.",
     "open": "Open in WOD Builder",

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import type { SoundMode } from '@/lib/clock-sound';
 import type es from '@/messages/es.json';
 
@@ -11,7 +13,8 @@ type SoundChoiceProps = {
   chat: (typeof es)['chat'];
   value: Choice;
   onChange: (next: Choice) => void;
-  onTest: () => void;
+  /** Dice si de verdad sonó. */
+  onTest: () => Promise<boolean>;
 };
 
 export const SoundChoice = ({
@@ -20,6 +23,7 @@ export const SoundChoice = ({
   onChange,
   onTest,
 }: SoundChoiceProps) => {
+  const [blocked, setBlocked] = useState(false);
   const help = {
     mix: chat.soundMixHelp,
     loud: chat.soundLoudHelp,
@@ -34,19 +38,26 @@ export const SoundChoice = ({
           <select
             value={value}
             aria-describedby="sound-help"
-            onChange={(event) => onChange(event.target.value as Choice)}
+            onChange={(event) => {
+              setBlocked(false);
+              onChange(event.target.value as Choice);
+            }}
           >
             <option value="mix">{chat.soundMix}</option>
             <option value="loud">{chat.soundLoud}</option>
             <option value="off">{chat.soundOff}</option>
           </select>
         </label>
-        <button type="button" disabled={value === 'off'} onClick={onTest}>
+        <button
+          type="button"
+          disabled={value === 'off'}
+          onClick={() => void onTest().then((heard) => setBlocked(!heard))}
+        >
           {chat.soundTest}
         </button>
       </div>
       <p id="sound-help" aria-live="polite">
-        {help[value]}
+        {blocked ? chat.soundBlocked : help[value]}
       </p>
     </>
   );

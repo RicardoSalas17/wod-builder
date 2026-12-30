@@ -11,11 +11,12 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { readLink, readLinkInput, showClock, showClockInput } from './tools';
 
 /** Al cambiar la vista se sube el número: los chats guardan la copia anterior por dirección. */
-const VIEW_URI = 'ui://wod-builder/clock-v3.html';
+const VIEW_URI = 'ui://wod-builder/clock-v4.html';
 /** Quien conectó WOD Builder antes sigue pidiendo estas hasta que actualice su conector. */
 const OLD_VIEW_URIS = [
   'ui://wod-builder/clock-v1.html',
   'ui://wod-builder/clock-v2.html',
+  'ui://wod-builder/clock-v3.html',
 ];
 const VIEW_FILE = path.join(process.cwd(), 'src/generated/mcp/clock.html');
 

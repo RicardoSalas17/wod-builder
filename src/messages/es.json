@@ -134,6 +134,7 @@
     "soundLoudHelp": "Suena en silencio, pero pausa tu música.",
     "soundOffHelp": "El reloj no hará ruido.",
     "soundTest": "Probar",
+    "soundBlocked": "Este chat no dejó sonar el reloj. Ábrelo en WOD Builder.",
     "loading": "Armando el reloj…",
     "failed": "No pude leer este WOD. Pídele al asistente que lo intente de nuevo.",
     "open": "Abrir en WOD Builder",
