@@ -1,6 +1,6 @@
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { Check, Copy, ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import {
   type ClockCopy,
@@ -19,6 +19,7 @@ type ReadyScreenProps = {
   locale: 'es' | 'en';
   wod: SharedWod;
   link: string;
+  soundChoice: ReactNode;
   onStart: () => void;
 };
 
@@ -29,6 +30,7 @@ export const ReadyScreen = ({
   locale,
   wod,
   link,
+  soundChoice,
   onStart,
 }: ReadyScreenProps) => {
   const [copied, setCopied] = useState(false);
@@ -90,6 +92,7 @@ export const ReadyScreen = ({
       </div>
 
       <div className="chat-foot">
+        {soundChoice}
         {manual ? (
           <label className="chat-manual">
             {chat.manual}

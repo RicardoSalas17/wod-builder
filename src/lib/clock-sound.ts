@@ -45,12 +45,28 @@ const silentClip = (): string => {
 /** El aviso final dura 1.4 s: se suelta el audio hasta que termina. */
 const RELEASE_MS = 2000;
 
+/** Muestra corta para comparar el volumen con la música antes de empezar. */
+const PREVIEW = [
+  ['tick', 0.4],
+  ['tick', 1],
+  ['go', 1.6],
+] as const;
+
+/**
+ * En iPhone una página no puede tener las dos cosas: o se oye aunque esté en
+ * silencio y pausa la música (`loud`), o suena encima de la música y obedece al
+ * silencio (`mix`). En los demás equipos no hay diferencia.
+ */
+export type SoundMode = 'loud' | 'mix';
+
 export type ClockSound = {
   /** Se cumple cuando el navegador deja sonar, lo que exige un toque o una tecla. */
   unlock: () => Promise<void>;
   schedule: (cues: readonly Cue[], elapsedMs: number) => void;
   cancel: () => void;
   setEnabled: (enabled: boolean) => void;
+  setMode: (mode: SoundMode) => void;
+  preview: () => Promise<void>;
 };
 
 export const createClockSound = (): ClockSound => {
@@ -58,6 +74,7 @@ export const createClockSound = (): ClockSound => {
   let master: GainNode | null = null;
   let queue: { node: OscillatorNode; at: number }[] = [];
   let enabled = true;
+  let mode: SoundMode = 'loud';
   let silence: HTMLAudioElement | null = null;
   let inUse = false;
   let release: ReturnType<typeof setTimeout> | undefined;
@@ -68,22 +85,40 @@ export const createClockSound = (): ClockSound => {
     silence.play().catch(() => undefined);
   };
 
+  const releaseAfter = (ms: number): void => {
+    inUse = false;
+    clearTimeout(release);
+    release = setTimeout(() => silence?.pause(), ms);
+  };
+
+  const applyMode = (): void => {
+    const { audioSession } = navigator as Navigator & {
+      audioSession?: { type: string };
+    };
+    if (!audioSession) return;
+    const type = mode === 'loud' ? 'playback' : 'ambient';
+    audioSession.type = type;
+
+    // Dentro de un chat el iPhone ignora esa línea sin avisar (la reserva a
+    // marcos con micrófono). Un <audio> en silencio logra lo mismo.
+    if (mode === 'loud' && audioSession.type !== type) {
+      if (!silence) {
+        silence = new Audio(silentClip());
+        silence.loop = true;
+      }
+      holdSilence();
+    } else if (silence) {
+      // Pausarlo no basta: mientras tenga audio, el iPhone no suelta la música.
+      silence.pause();
+      silence.removeAttribute('src');
+      silence.load();
+      silence = null;
+    }
+  };
+
   const ensure = (): { context: AudioContext; master: GainNode } => {
     if (!context || !master) {
-      // En iPhone, sin esto el interruptor de silencio también calla el reloj.
-      const { audioSession } = navigator as Navigator & {
-        audioSession?: { type: string };
-      };
-      if (audioSession) {
-        audioSession.type = 'playback';
-        // Dentro de un chat el iPhone ignora esa línea sin avisar (la reserva a
-        // marcos con micrófono). Un <audio> en silencio logra lo mismo.
-        if (audioSession.type !== 'playback') {
-          silence = new Audio(silentClip());
-          silence.loop = true;
-        }
-      }
-
+      applyMode();
       context = new AudioContext();
       master = context.createGain();
       master.gain.value = enabled ? VOLUME : 0;
@@ -131,14 +166,16 @@ export const createClockSound = (): ClockSound => {
     queue.push({ node: oscillator, at });
   };
 
+  const unlock = (): Promise<void> => {
+    const audio = ensure();
+    clearTimeout(release);
+    inUse = true;
+    holdSilence();
+    return audio.context.resume();
+  };
+
   return {
-    unlock: () => {
-      const audio = ensure();
-      clearTimeout(release);
-      inUse = true;
-      holdSilence();
-      return audio.context.resume();
-    },
+    unlock,
     schedule: (cues, elapsedMs) => {
       dropPending(0);
       for (const cue of cues) {
@@ -148,9 +185,17 @@ export const createClockSound = (): ClockSound => {
     },
     cancel: () => {
       dropPending(0.25);
-      inUse = false;
-      clearTimeout(release);
-      release = setTimeout(() => silence?.pause(), RELEASE_MS);
+      releaseAfter(RELEASE_MS);
+    },
+    setMode: (next) => {
+      mode = next;
+      if (context) applyMode();
+    },
+    preview: async () => {
+      await unlock();
+      dropPending(0);
+      for (const [kind, delay] of PREVIEW) play(kind, delay);
+      releaseAfter(PREVIEW[2][1] * 1000 + RELEASE_MS);
     },
     setEnabled: (next) => {
       enabled = next;

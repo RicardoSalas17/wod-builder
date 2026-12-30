@@ -125,13 +125,21 @@
     "of": "of"
   },
   "chat": {
+    "sound": "Sound",
+    "soundMix": "With my music",
+    "soundLoud": "Even on silent",
+    "soundOff": "Off",
+    "soundMixHelp": "Plays over your music, but not on silent.",
+    "soundLoudHelp": "Plays on silent, but pauses your music.",
+    "soundOffHelp": "The clock won’t make a sound.",
+    "soundTest": "Test",
     "loading": "Setting up the clock…",
     "failed": "I couldn’t read this workout. Ask the assistant to try again.",
     "open": "Open in WOD Builder",
     "copy": "Copy link",
     "copied": "Link copied",
     "manual": "Copy this link:",
-    "note": "Inside the chat your screen may turn off. To train, open it in WOD Builder."
+    "note": "Your screen may turn off here; train in WOD Builder."
   },
   "marketing": {
     "headline": "Design WODs with precision. Coach with intensity.",

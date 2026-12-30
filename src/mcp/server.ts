@@ -11,9 +11,12 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { readLink, readLinkInput, showClock, showClockInput } from './tools';
 
 /** Al cambiar la vista se sube el número: los chats guardan la copia anterior por dirección. */
-const VIEW_URI = 'ui://wod-builder/clock-v2.html';
-/** Quien conectó WOD Builder antes sigue pidiendo esta hasta que actualice su conector. */
-const OLD_VIEW_URI = 'ui://wod-builder/clock-v1.html';
+const VIEW_URI = 'ui://wod-builder/clock-v3.html';
+/** Quien conectó WOD Builder antes sigue pidiendo estas hasta que actualice su conector. */
+const OLD_VIEW_URIS = [
+  'ui://wod-builder/clock-v1.html',
+  'ui://wod-builder/clock-v2.html',
+];
 const VIEW_FILE = path.join(process.cwd(), 'src/generated/mcp/clock.html');
 
 export const INSTRUCTIONS = [
@@ -59,14 +62,10 @@ export const registerWodBuilder = (server: McpServer, origin: string): void => {
     async (input) => readLink(input),
   );
 
-  const views = [
-    ['WOD Builder clock', VIEW_URI],
-    ['WOD Builder clock (previous address)', OLD_VIEW_URI],
-  ] as const;
-  for (const [name, uri] of views) {
+  for (const uri of [VIEW_URI, ...OLD_VIEW_URIS]) {
     registerAppResource(
       server,
-      name,
+      uri === VIEW_URI ? 'WOD Builder clock' : `Previous address: ${uri}`,
       uri,
       { mimeType: RESOURCE_MIME_TYPE },
       async () => ({

@@ -16,13 +16,20 @@
 }
 html {
   --side: 12px;
+  --tall: 620px;
+}
+/* En iPhone cabe además la elección del sonido. */
+@media (pointer: coarse) {
+  html {
+    --tall: 660px;
+  }
 }
 body,
 body:has(.box) {
   background: transparent;
 }
 .run {
-  height: min(620px, var(--room, 620px));
+  height: min(var(--tall), var(--room, var(--tall)));
   padding: 0 var(--side) 14px;
 }
 [data-mode='fullscreen'] .box {
@@ -80,6 +87,11 @@ body:has(.box) {
   .chat-foot .big-button {
     flex-basis: 72px;
   }
+  /* Acostado no cabe; se elige con el teléfono derecho. */
+  .chat-foot .chat-sound,
+  .chat-foot .chat-sound + p {
+    display: none;
+  }
 }
 @media (min-width: 1000px) and (min-height: 541px) {
   html {
@@ -102,7 +114,7 @@ body:has(.box) {
 .chat-status {
   display: grid;
   place-items: center;
-  height: min(620px, var(--room, 620px));
+  height: min(var(--tall), var(--room, var(--tall)));
   padding: 24px;
   color: var(--steel);
   text-align: center;
@@ -143,6 +155,41 @@ body:has(.box) {
 .chat-foot > p,
 .chat-manual {
   padding: 0 8px;
+}
+.chat-sound {
+  display: flex;
+  gap: 8px;
+}
+.chat-sound label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 8px;
+}
+.chat-sound select,
+.chat-sound button {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgb(241 241 239 / 0.1);
+  color: var(--chalk);
+  /* Con menos de 16px el iPhone acerca la pantalla al tocar la lista. */
+  font-size: 1rem;
+  font-weight: 500;
+}
+.chat-sound select {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.chat-sound button:disabled {
+  opacity: 0.45;
+}
+.chat-sound + p {
+  margin: 6px 0 4px;
+  color: var(--chalk);
 }
 .chat-foot .big-button {
   color: var(--chalk);

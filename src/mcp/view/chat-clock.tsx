@@ -8,12 +8,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ResultScreen } from '@/components/clock/result-screen';
 import { RunScreen } from '@/components/clock/run-screen';
 import { readWodLink, type SharedWod } from '@/domain/shared-wod';
-import { createClockSound } from '@/lib/clock-sound';
+import { createClockSound, type SoundMode } from '@/lib/clock-sound';
 import { chat as chatEn, clock as clockEn } from '@/messages/en.json';
 import { chat as chatEs, clock as clockEs } from '@/messages/es.json';
 import { useClockStore } from '@/stores/use-clock-store';
 
 import { ReadyScreen } from './ready-screen';
+import { needsSoundChoice, SoundChoice } from './sound-choice';
 
 type Locale = 'es' | 'en';
 type ChatWod = { wod: SharedWod; link: string; locale: Locale };
@@ -49,6 +50,16 @@ const roomOf = (host: McpUiHostContext): string => {
   return room ? `${room}px` : '';
 };
 
+// Aparte del avance: cada WOD guarda el suyo, y el sonido se elige una sola vez.
+const SOUND_KEY = 'wod-clock-sound';
+const readSoundMode = (): SoundMode => {
+  try {
+    return localStorage.getItem(SOUND_KEY) === 'loud' ? 'loud' : 'mix';
+  } catch {
+    return 'mix';
+  }
+};
+
 /** Nombre corto y estable para guardar el avance de este WOD. */
 const storageKey = (link: string): string => {
   let hash = 5381;
@@ -71,6 +82,8 @@ const openWod = async ({ wod, link }: ChatWod): Promise<void> => {
 
 export const ChatClock = () => {
   const [sound] = useState(createClockSound);
+  // De entrada no se le quita la música a nadie.
+  const [soundMode, setSoundMode] = useState(readSoundMode);
   const [chatWod, setChatWod] = useState<ChatWod | null>(null);
   const [failed, setFailed] = useState(false);
   const [changes, setChanges] = useState<McpUiHostContext>({});
@@ -106,6 +119,7 @@ export const ChatClock = () => {
   });
 
   useEffect(() => sound.setEnabled(soundOn), [sound, soundOn]);
+  useEffect(() => sound.setMode(soundMode), [sound, soundMode]);
 
   // Lo que dijo el chat al abrir más lo que ha cambiado desde entonces.
   const host: McpUiHostContext = { ...app?.getHostContext(), ...changes };
@@ -147,7 +161,17 @@ export const ChatClock = () => {
       .catch(() => undefined);
   };
 
-  const { start, close } = useClockStore.getState();
+  const { start, close, toggleSound } = useClockStore.getState();
+  const chooseSound = (next: SoundMode | 'off'): void => {
+    if ((next !== 'off') !== soundOn) toggleSound();
+    if (next === 'off') return;
+    setSoundMode(next);
+    try {
+      localStorage.setItem(SOUND_KEY, next);
+    } catch {
+      // Sin almacenamiento vale para esta vez.
+    }
+  };
   const begin = (): void => {
     // El permiso para sonar solo se da dentro del toque, no después.
     void sound.unlock();
@@ -192,6 +216,16 @@ export const ChatClock = () => {
         locale={locale}
         wod={chatWod.wod}
         link={chatWod.link}
+        soundChoice={
+          needsSoundChoice() && (
+            <SoundChoice
+              chat={chat}
+              value={soundOn ? soundMode : 'off'}
+              onChange={chooseSound}
+              onTest={() => void sound.preview()}
+            />
+          )
+        }
         onStart={begin}
       />
     );

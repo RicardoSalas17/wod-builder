@@ -125,13 +125,21 @@
     "of": "de"
   },
   "chat": {
+    "sound": "Sonido",
+    "soundMix": "Con mi música",
+    "soundLoud": "Aunque esté en silencio",
+    "soundOff": "Apagado",
+    "soundMixHelp": "Suena sobre tu música, pero no en silencio.",
+    "soundLoudHelp": "Suena en silencio, pero pausa tu música.",
+    "soundOffHelp": "El reloj no hará ruido.",
+    "soundTest": "Probar",
     "loading": "Armando el reloj…",
     "failed": "No pude leer este WOD. Pídele al asistente que lo intente de nuevo.",
     "open": "Abrir en WOD Builder",
     "copy": "Copiar enlace",
     "copied": "Enlace copiado",
     "manual": "Copia este enlace:",
-    "note": "Dentro del chat la pantalla se puede apagar. Para entrenar, ábrelo en WOD Builder."
+    "note": "La pantalla se puede apagar; entrena en WOD Builder."
   },
   "marketing": {
     "headline": "Diseña WODs con precisión. Entrena con intensidad.",
