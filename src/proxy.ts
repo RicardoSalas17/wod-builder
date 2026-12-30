@@ -8,5 +8,5 @@ export default createMiddleware({
 });
 
 export const config = {
-  matcher: ['/((?!_next|api|fonts|icon|favicon.ico).*)'],
+  matcher: ['/((?!_next|api|icon|favicon.ico).*)'],
 };

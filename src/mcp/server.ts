@@ -11,7 +11,9 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { readLink, readLinkInput, showClock, showClockInput } from './tools';
 
 /** Al cambiar la vista se sube el número: los chats guardan la copia anterior por dirección. */
-const VIEW_URI = 'ui://wod-builder/clock-v1.html';
+const VIEW_URI = 'ui://wod-builder/clock-v2.html';
+/** Quien conectó WOD Builder antes sigue pidiendo esta hasta que actualice su conector. */
+const OLD_VIEW_URI = 'ui://wod-builder/clock-v1.html';
 const VIEW_FILE = path.join(process.cwd(), 'src/generated/mcp/clock.html');
 
 export const INSTRUCTIONS = [
@@ -29,10 +31,6 @@ const READ_ONLY = {
   idempotentHint: true,
   openWorldHint: false,
 } as const;
-
-/** La fuente se sirve desde el mismo sitio; el iframe del chat no la trae. */
-const fontFace = (origin: string): string =>
-  `<style>@font-face{font-family:Saira;font-weight:100 900;font-stretch:50% 125%;font-display:swap;src:url(${origin}/fonts/saira-latin.woff2) format('woff2')}</style>`;
 
 export const registerWodBuilder = (server: McpServer, origin: string): void => {
   registerAppTool(
@@ -61,22 +59,26 @@ export const registerWodBuilder = (server: McpServer, origin: string): void => {
     async (input) => readLink(input),
   );
 
-  registerAppResource(
-    server,
-    'WOD Builder clock',
-    VIEW_URI,
-    { mimeType: RESOURCE_MIME_TYPE },
-    async () => {
-      const html = await readFile(VIEW_FILE, 'utf8');
-      return {
+  const views = [
+    ['WOD Builder clock', VIEW_URI],
+    ['WOD Builder clock (previous address)', OLD_VIEW_URI],
+  ] as const;
+  for (const [name, uri] of views) {
+    registerAppResource(
+      server,
+      name,
+      uri,
+      { mimeType: RESOURCE_MIME_TYPE },
+      async () => ({
         contents: [
           {
-            uri: VIEW_URI,
+            uri,
             mimeType: RESOURCE_MIME_TYPE,
-            text: html.replace('<!--font-->', fontFace(origin)),
+            text: await readFile(VIEW_FILE, 'utf8'),
             _meta: {
               ui: {
-                csp: { resourceDomains: [origin] },
+                // Todo viaja en el archivo: la vista no pide nada a internet.
+                csp: { connectDomains: [], resourceDomains: [] },
                 permissions: { clipboardWrite: {} },
                 availableDisplayModes: ['inline', 'fullscreen'],
                 prefersBorder: false,
@@ -84,7 +86,7 @@ export const registerWodBuilder = (server: McpServer, origin: string): void => {
             },
           },
         ],
-      };
-    },
-  );
+      }),
+    );
+  }
 };

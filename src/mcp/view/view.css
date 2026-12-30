@@ -14,18 +14,77 @@
   overflow: hidden;
   border-radius: 16px;
 }
+html {
+  --side: 12px;
+}
 body,
 body:has(.box) {
   background: transparent;
 }
 .run {
-  height: 620px;
+  height: min(620px, var(--room, 620px));
+  padding: 0 var(--side) 14px;
 }
 [data-mode='fullscreen'] .box {
   border-radius: 0;
 }
+
+/*
+  En pantalla completa el chat no se quita: en celular su botón de cerrar y su
+  cuadro de texto quedan encima de la vista, además de la cámara y la barra del
+  teléfono. Se toma el margen mayor entre el que dice el chat y el del equipo.
+  Uno de menos de 40px es solo el del teléfono: el cuadro de texto va aparte.
+*/
+[data-mode='fullscreen'] {
+  --composer: 0px;
+  --close: 0px;
+}
+[data-mode='fullscreen'][data-chatgpt] {
+  --composer: 84px;
+}
+@media (pointer: coarse) {
+  [data-mode='fullscreen'],
+  [data-mode='fullscreen'][data-chatgpt] {
+    --composer: 52px;
+    --close: 56px;
+  }
+  [data-mode='fullscreen'] .run-top {
+    min-height: 44px;
+  }
+}
 [data-mode='fullscreen'] .run {
   height: 100dvh;
+  padding: max(var(--host-top, 0px), env(safe-area-inset-top, 0px))
+    max(var(--side), var(--host-right, 0px), env(safe-area-inset-right, 0px))
+    calc(
+      12px +
+        max(
+          var(--host-bottom, 0px),
+          min(var(--host-bottom, 0px), 40px) + var(--composer),
+          env(safe-area-inset-bottom, 0px) + var(--composer)
+        )
+    )
+    max(var(--side), var(--host-left, 0px), env(safe-area-inset-left, 0px));
+}
+/* El botón de cerrar va arriba a la derecha: nada debe quedar debajo. */
+[data-mode='fullscreen'] .run-top {
+  padding-right: var(--close);
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  [data-mode='fullscreen'] .run-top {
+    padding-right: 0;
+  }
+  [data-mode='fullscreen'] :is(.run > .run-controls, .chat-foot) {
+    padding-top: var(--close);
+  }
+  .chat-foot .big-button {
+    flex-basis: 72px;
+  }
+}
+@media (min-width: 1000px) and (min-height: 541px) {
+  html {
+    --side: clamp(28px, 4vw, 72px);
+  }
 }
 [data-expand='true'] .run-fullscreen {
   display: grid;
@@ -33,11 +92,17 @@ body:has(.box) {
 [data-expand='false'] .run-fullscreen {
   display: none;
 }
+@media (pointer: coarse) {
+  /* Para salir ya está el botón del chat: dos iguales juntos confunden. */
+  [data-mode='fullscreen'] .run-fullscreen {
+    display: none;
+  }
+}
 
 .chat-status {
   display: grid;
   place-items: center;
-  height: 620px;
+  height: min(620px, var(--room, 620px));
   padding: 24px;
   color: var(--steel);
   text-align: center;

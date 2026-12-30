@@ -24,7 +24,7 @@ WOD Builder is also an [MCP App](https://modelcontextprotocol.io/extensions/apps
 - **`show_workout_clock`** turns the workout you agreed on into a running clock.
 - **`read_workout_link`** reads a WOD Builder link, so one assistant can write the workout and another can review it.
 
-There is no model or API key on this side: your assistant does the thinking, and WOD Builder checks the result and explains back how it read the workout. Nothing is stored; the workout travels inside the link. The address is `/api/mcp`, with no sign-in. So far it has been tested with the official MCP Apps test host.
+There is no model or API key on this side: your assistant does the thinking, and WOD Builder checks the result and explains back how it read the workout. Nothing is stored; the workout travels inside the link. The address is `/api/mcp`, with no sign-in. It has been used in ChatGPT and Claude, and tested with the official MCP Apps test host.
 
 ## Decisions worth a look
 
