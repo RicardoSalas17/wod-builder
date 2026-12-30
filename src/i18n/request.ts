@@ -1,10 +1,21 @@
-import { getRequestConfig } from "next-intl/server";
-import { defaultLocale } from "./routing";
+import { hasLocale } from 'next-intl';
+import { getRequestConfig } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import * as rootParams from 'next/root-params';
 
-export default getRequestConfig(async ({ locale }) => {
-  const resolvedLocale = locale ?? defaultLocale;
+import { locales } from './routing';
+
+export default getRequestConfig(async ({ locale: explicitLocale }) => {
+  // `locale` solo llega cuando alguien lo pasa a mano. Antes, todo lo demás
+  // (menú, pie, textos de cliente) caía al inglés; ahora se lee de la URL.
+  const locale = explicitLocale ?? (await rootParams.locale());
+
+  if (!hasLocale(locales, locale)) {
+    notFound();
+  }
+
   return {
-    locale: resolvedLocale,
-    messages: (await import(`../messages/${resolvedLocale}.json`)).default,
+    locale,
+    messages: (await import(`../messages/${locale}.json`)).default,
   };
 });

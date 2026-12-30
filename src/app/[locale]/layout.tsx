@@ -1,21 +1,26 @@
 import type { Metadata } from 'next';
 import { Fraunces, Geist, Geist_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, setRequestLocale } from 'next-intl/server';
-import { notFound } from 'next/navigation';
+import { getLocale, getMessages } from 'next-intl/server';
 import { locales } from '@/i18n/routing';
-import { ThemeProvider } from '@/components/site/theme-provider';
 
 import './globals.css';
 
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+// Sin precarga: estas fuentes son de la versión anterior y el reloj no las usa.
+const geistSans = Geist({
+  variable: '--font-geist-sans',
+  subsets: ['latin'],
+  preload: false,
+});
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
+  preload: false,
 });
 const fraunces = Fraunces({
   variable: '--font-fraunces',
   subsets: ['latin'],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -30,19 +35,11 @@ export function generateStaticParams() {
 
 export default async function LocaleLayout({
   children,
-  params,
 }: {
   children: React.ReactNode;
-  params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
 
-  if (!locales.includes(locale as (typeof locales)[number])) {
-    notFound();
-  }
-  setRequestLocale(locale);
-
-  const messages = await getMessages();
   return (
     <html lang={locale} suppressHydrationWarning>
       <body
@@ -53,14 +50,7 @@ export default async function LocaleLayout({
           messages={messages}
           locale={locale}
         >
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="dark"
-            enableSystem
-            disableTransitionOnChange
-          >
-            {children}
-          </ThemeProvider>
+          {children}
         </NextIntlClientProvider>
       </body>
     </html>

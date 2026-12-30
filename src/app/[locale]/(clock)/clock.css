@@ -1,0 +1,1169 @@
+/*
+  Lenguaje visual: el box. Piso de caucho negro, tiza para leer y discos bumper.
+  Cada reloj es un disco y su color solo aparece ahí y en la acción principal,
+  así que de lejos se sabe qué reloj corre sin leer nada.
+*/
+.box {
+  --floor: #0b0b0c;
+  --rubber: #17181a;
+  --chalk: #f1f1ef;
+  --steel: #a4a7ac;
+  --line: rgb(241 241 239 / 0.14);
+  --plate: #d92d26;
+  --on: #fff;
+  --ground: var(--floor);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(20px, 4vw, 56px);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--floor);
+  color: var(--chalk);
+  color-scheme: dark;
+  font-family: var(--font-saira), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-rendering: geometricPrecision;
+}
+body:has(.box) {
+  background: #0b0b0c;
+}
+
+[data-kind='forTime'] {
+  --plate: #d92d26;
+  --on: #fff;
+}
+[data-kind='amrap'] {
+  --plate: #2e6bff;
+  --on: #fff;
+}
+[data-kind='emom'] {
+  --plate: #ffc21a;
+  --on: #0b0b0c;
+}
+[data-kind='tabata'] {
+  --plate: #4cad38;
+  --on: #0b0b0c;
+}
+
+.box :focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 3px;
+}
+.box h2:focus {
+  outline: none;
+}
+.box button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.box button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.floor {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: var(--steel);
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.skip-link {
+  position: fixed;
+  top: -80px;
+  left: 16px;
+  z-index: 10;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--chalk);
+  color: var(--floor);
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+/* ---------- Cabecera ---------- */
+.site-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 var(--gutter);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  font-stretch: 80%;
+}
+.brand-plate {
+  width: 24px;
+  height: 24px;
+  border: 5px solid #d92d26;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--chalk) 0 3px, #1d1e20 3.5px);
+}
+.site-actions,
+.languages {
+  display: flex;
+  align-items: center;
+}
+.languages a {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.languages a[aria-current] {
+  color: var(--chalk);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--steel);
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+.text-button {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .icon-button:hover,
+  .text-button:hover,
+  .languages a:hover {
+    color: var(--chalk);
+  }
+  .icon-button:hover {
+    background: rgb(241 241 239 / 0.08);
+  }
+}
+
+/* ---------- Disco ---------- */
+.plate {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.plate-body {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.plate-edge {
+  fill: none;
+  stroke: rgb(241 241 239 / 0.16);
+  stroke-width: 1;
+}
+.plate-track,
+.plate-band {
+  fill: none;
+  stroke: var(--plate);
+  stroke-width: 27;
+}
+.plate-track {
+  opacity: 0.2;
+}
+.plate-band {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--fill, 1));
+}
+.plate-flecks {
+  fill: var(--plate);
+  opacity: 0.62;
+}
+.plate-groove {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.55);
+  stroke-width: 2.5;
+}
+.plate-letters {
+  fill: rgb(241 241 239 / 0.86);
+  font-size: 25px;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: 0.08em;
+}
+.plate-steel {
+  fill: #b9bcc1;
+  stroke: #6d7075;
+  stroke-width: 5;
+}
+/* Brillo del caucho. No gira con el disco: la luz del lugar está quieta. */
+.rack::after,
+.face .plate::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgb(255 255 255 / 0.09) 14%,
+    transparent 22% 55%,
+    rgb(255 255 255 / 0.06) 63%,
+    transparent 72%
+  );
+  pointer-events: none;
+}
+.face .plate::after {
+  inset: 0;
+}
+
+/* ---------- Números ---------- */
+.digits {
+  display: inline-grid;
+  font-weight: 700;
+  font-stretch: 50%;
+  line-height: 0.78;
+  user-select: none;
+}
+.digits > span {
+  display: flex;
+  grid-area: 1 / 1;
+  justify-content: center;
+}
+.digit {
+  width: 0.365em;
+  text-align: center;
+}
+.digit-colon {
+  width: 0.2em;
+  translate: 0 -0.04em;
+}
+.digits-cut {
+  color: var(--ground);
+  -webkit-text-stroke: 0.075em var(--ground);
+}
+
+/* ---------- Preparar ---------- */
+.setup {
+  display: grid;
+  gap: 28px;
+  overflow-x: clip;
+  padding: 8px 0 0;
+}
+.setup-wod {
+  min-width: 0;
+  padding: 0 var(--gutter);
+}
+.setup-title {
+  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 5.25rem);
+  font-weight: 700;
+  font-stretch: 62%;
+  line-height: 0.95;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.pad {
+  margin-top: 20px;
+}
+.pad-board {
+  border-block: 1px solid var(--line);
+}
+.pad-name-row {
+  display: flex;
+  align-items: center;
+}
+.pad-name,
+.pad-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: none;
+  color: var(--chalk);
+  caret-color: var(--plate);
+}
+.pad-name::placeholder,
+.pad-text::placeholder {
+  color: #85888d;
+  opacity: 1;
+}
+.pad-name {
+  height: 56px;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-stretch: 85%;
+}
+.pad-text {
+  min-height: 7.6em;
+  padding: 0 0 16px;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+  max-height: 15em;
+}
+.box .pad-name:focus-visible,
+.box .pad-text:focus-visible {
+  outline: none;
+}
+.pad-board:focus-within {
+  border-color: var(--chalk);
+}
+.turns-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  margin-top: 14px;
+}
+.turns-choice legend {
+  float: left;
+  padding-right: 16px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+}
+.turns-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-width: 320px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--rubber);
+}
+.turns-options .kind span {
+  height: 44px;
+  border-radius: 10px;
+}
+.classics {
+  min-width: 0;
+  margin-top: 18px;
+}
+.classics legend {
+  color: var(--steel);
+  font-size: 0.9375rem;
+}
+.classics-row {
+  display: flex;
+  gap: 8px;
+  margin: 8px calc(var(--gutter) * -1) 0;
+  padding: 2px var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.classic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--floor);
+  font-weight: 500;
+  transition: border-color 0.2s;
+}
+.classic[aria-pressed='true'] {
+  border-color: var(--chalk);
+}
+.mini-plate {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 4.5px solid var(--plate);
+  border-radius: 50%;
+}
+
+.setup-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: min(100% - 2 * var(--gutter), 520px);
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--rubber);
+}
+.kind span {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border-radius: 12px;
+  color: var(--steel);
+  font-weight: 600;
+  font-stretch: 85%;
+  cursor: pointer;
+  transition:
+    background-color 0.35s var(--ease),
+    color 0.2s;
+}
+.kind input:checked + span {
+  background: var(--plate);
+  color: var(--on);
+}
+.kind input:focus-visible + span {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+/* El rack: elegir reloj hace rodar los discos. */
+.rack {
+  --d: clamp(250px, 72vw, 320px);
+  position: relative;
+  width: 100%;
+  height: var(--d);
+  margin-top: 24px;
+}
+.rack::after {
+  inset: 0 auto auto calc(50% - var(--d) / 2);
+  width: var(--d);
+  height: var(--d);
+}
+.rack-slot {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--d) / 2);
+  width: var(--d);
+  /* Rodar sin resbalar: avanzar 1.12 diámetros son 128 grados de giro. */
+  transform: translateX(calc(var(--pos) * 112%))
+    rotate(calc(var(--pos) * 128deg));
+  opacity: 0;
+  cursor: pointer;
+}
+.rack-slot[data-near='true'] {
+  opacity: 0.42;
+}
+.rack-slot[data-active='true'] {
+  opacity: 1;
+  cursor: default;
+}
+.rack-reading,
+.face-reading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.rack-reading {
+  --ground: transparent;
+  gap: calc(var(--d) * 0.03);
+}
+.rack-reading .digits {
+  font-size: calc(var(--d) * 0.54 / var(--digits-em));
+}
+.face-note {
+  min-height: 1.3em;
+  max-width: 13em;
+  color: var(--steel);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.face-note-strong {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.rack .face-note {
+  max-width: calc(var(--d) * 0.56);
+  font-size: clamp(0.8125rem, var(--d) * 0.042, 1.0625rem);
+  font-stretch: 80%;
+}
+
+.steppers {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 20px;
+  padding: 0 var(--gutter);
+}
+.stepper {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+.stepper-label {
+  color: var(--steel);
+  font-size: 0.9375rem;
+}
+.stepper-row {
+  display: flex;
+  align-items: center;
+}
+.stepper-value {
+  min-width: 3.1em;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.step-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--rubber);
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: background-color 0.2s;
+}
+.step-button svg {
+  width: 20px;
+  height: 20px;
+}
+.step-button:active {
+  background: #303236;
+}
+
+.start-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  width: 100%;
+  margin-top: 12px;
+  padding: 16px var(--gutter) calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--floor) 26%);
+  text-align: center;
+}
+.start-button {
+  width: min(100%, 440px);
+  height: 68px;
+  border-radius: 16px;
+  background: var(--plate);
+  color: var(--on);
+  font-size: 1.625rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  transition:
+    background-color 0.4s var(--ease),
+    scale 0.2s var(--ease);
+}
+.start-button:active {
+  scale: 0.98;
+}
+.start-note {
+  /* En celular la barra va fija: sin esta línea tapa menos el disco. */
+  display: none;
+  margin-top: 8px;
+  color: var(--steel);
+  font-size: 0.875rem;
+}
+
+/* ---------- Marcas ---------- */
+.marks {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(48px, 9vw, 104px) var(--gutter) 72px;
+}
+.marks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.marks h2 {
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-weight: 700;
+  font-stretch: 70%;
+  line-height: 1.1;
+}
+.marks-head p,
+.marks-empty,
+.mark-meta {
+  color: var(--steel);
+  font-size: 0.9375rem;
+}
+.marks-empty {
+  padding: 24px 0;
+}
+.mark {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.mark-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mark-result {
+  font-size: 1.625rem;
+  font-weight: 700;
+  font-stretch: 70%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+.mark-result small {
+  display: block;
+  margin-top: 4px;
+  color: var(--steel);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-stretch: 100%;
+}
+.mark-actions {
+  display: flex;
+}
+
+/* ---------- Reloj corriendo ---------- */
+.run {
+  position: relative;
+  display: grid;
+  overflow: clip;
+  grid-template:
+    'top' auto 'face' minmax(0, 1fr)
+    'wod' auto 'controls' auto / minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 330px;
+  padding: 0 max(12px, env(safe-area-inset-right))
+    calc(14px + env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background: var(--ground);
+  transition: background-color 0.5s var(--ease);
+}
+/* Trabajo tiñe todo el piso; descanso lo apaga. Se nota de reojo. */
+.run[data-phase='work'] {
+  --ground: color-mix(in oklab, var(--plate) 17%, var(--floor));
+}
+.run-top {
+  display: flex;
+  grid-area: top;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding-left: 8px;
+}
+.run-top-actions {
+  display: flex;
+  align-items: center;
+}
+.run-name {
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 80%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.run-fullscreen,
+.run-shortcuts {
+  display: none;
+}
+
+.face {
+  position: relative;
+  display: grid;
+  grid-area: face;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+.face .plate {
+  width: min(100cqw, 100cqh);
+}
+/* Tan grandes como quepan: aquí los números mandan sobre el dibujo del disco. */
+.face-reading .digits {
+  font-size: min(calc(96cqw / var(--digits-em)), 66cqmin);
+}
+
+.run[data-phase='rest'] .plate-band {
+  stroke: var(--steel);
+}
+.run[data-phase='paused'] .digits-ink {
+  opacity: 0.5;
+}
+
+.run-wod {
+  grid-area: wod;
+  max-height: 30dvh;
+  margin: 12px 8px 0;
+  overflow-y: auto;
+  font-size: clamp(1.25rem, 5.6vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+/* EMOM por turnos: el que toca va en una franja del color del disco, para verlo
+   desde la barra; los demás se quedan a la vista para saber qué sigue. */
+.run-wod[data-turns] {
+  position: relative;
+  max-height: 38dvh;
+  margin-inline: -4px;
+}
+.turn {
+  padding: 3px 12px;
+  color: var(--steel);
+}
+.turn span {
+  display: block;
+}
+.turn[aria-current] {
+  margin-block: 4px;
+  padding-block: 10px;
+  border-radius: 12px;
+  background: var(--plate);
+  color: var(--on);
+  font-size: 1.5em;
+  font-weight: 700;
+  font-stretch: 72%;
+  line-height: 1.1;
+}
+.run[data-phase='rest'] .turn[aria-current] {
+  background: var(--steel);
+}
+.turns-notes {
+  padding: 8px 12px 0;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.run-controls {
+  display: flex;
+  grid-area: controls;
+  gap: 8px;
+  padding-top: 14px;
+}
+.big-button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 72px;
+  padding: 0 6px;
+  border-radius: 16px;
+  background: rgb(241 241 239 / 0.12);
+  font-size: clamp(1.0625rem, 5vw, 1.1875rem);
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1.1;
+}
+.big-button small {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-stretch: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.big-button-main {
+  background: var(--chalk);
+  color: var(--floor);
+}
+.round-buttons {
+  display: flex;
+  flex: 1.35 1 0;
+  align-items: center;
+}
+.round-buttons .icon-button {
+  height: 72px;
+  color: var(--chalk);
+}
+.exit-confirm {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.exit-confirm p {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- Resultado ---------- */
+.result-side {
+  display: grid;
+  grid-area: wod;
+  gap: 14px;
+  justify-items: center;
+  max-height: 34dvh;
+  padding: 12px 8px 0;
+  overflow-y: auto;
+  text-align: center;
+}
+.result-compare {
+  min-height: 1.4em;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.splits h3 {
+  color: var(--steel);
+  font-size: 0.9375rem;
+}
+.splits ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ---------- Celular acostado: los números mandan ---------- */
+@media (max-height: 540px) and (orientation: landscape) {
+  /* Para preparar no cabe el disco: WOD a un lado, reloj y empezar al otro. */
+  .setup {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0;
+  }
+  .setup-title {
+    font-size: 2.25rem;
+  }
+  .pad {
+    margin-top: 10px;
+  }
+  .setup-clock {
+    position: sticky;
+    top: 8px;
+  }
+  .rack {
+    display: none;
+  }
+  .kinds {
+    width: calc(100% - 2 * var(--gutter));
+  }
+  .run {
+    grid-template:
+      'top controls' auto 'face controls' minmax(0, 1fr) / minmax(0, 1fr)
+      168px;
+    gap: 0 12px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .run-wod:not([data-turns]),
+  .result-side {
+    display: none;
+  }
+  .run-top {
+    min-height: 48px;
+  }
+  /* Aquí solo cabe lo que toca: ocupa el lugar del nombre del WOD. */
+  .run:has([data-turns]) .run-name {
+    visibility: hidden;
+  }
+  .run-wod[data-turns] {
+    grid-area: top;
+    align-self: center;
+    justify-self: start;
+    max-width: calc(100% - 128px);
+    margin: 0;
+    overflow: hidden;
+    font-size: 1rem;
+  }
+  .turn:not([aria-current]),
+  .turns-notes {
+    display: none;
+  }
+  .turn[aria-current] {
+    margin: 0;
+    padding-block: 7px;
+    overflow: hidden;
+    font-size: 1.375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .turn[aria-current] span {
+    display: inline;
+  }
+  .turn span + span::before {
+    content: ' + ';
+  }
+  .run-controls,
+  .round-buttons {
+    flex-direction: column;
+  }
+  .run-controls {
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+  .big-button {
+    flex: 0 1 112px;
+    min-height: 60px;
+  }
+  .round-buttons {
+    align-items: stretch;
+  }
+  .round-buttons .icon-button {
+    width: 100%;
+    height: 44px;
+  }
+  .exit-confirm {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Escritorio ---------- */
+@media (min-width: 1000px) and (min-height: 541px) {
+  .setup {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 0;
+    align-items: center;
+    min-height: calc(100dvh - 64px);
+    padding: 0 0 24px;
+  }
+  .setup-wod {
+    /* Alineado arriba: si aparece algo debajo del texto, el título no brinca. */
+    align-self: start;
+    padding-top: clamp(16px, 100dvh * 0.32 - 150px, 170px);
+    padding-right: 0;
+  }
+  .setup-clock {
+    /* Con un WOD largo crece la otra columna; empezar no se mueve de aquí. */
+    align-self: start;
+    justify-content: center;
+    min-height: calc(100dvh - 88px);
+  }
+  .pad {
+    margin-top: 28px;
+  }
+  .classics-row {
+    flex-wrap: wrap;
+    margin: 10px 0 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .rack {
+    --d: clamp(240px, 100dvh - 440px, 520px);
+    margin-top: 28px;
+    /* Los discos vecinos se pierden hacia los lados en vez de cortarse. */
+    mask-image: linear-gradient(90deg, transparent, #000 16% 84%, transparent);
+  }
+  .steppers {
+    gap: 28px;
+  }
+  .start-bar {
+    position: static;
+    margin-top: 8px;
+    padding-bottom: 0;
+    background: none;
+  }
+  .start-note {
+    display: block;
+  }
+
+  .run {
+    grid-template:
+      'top top' auto 'wod face' minmax(0, 1fr)
+      'controls controls' auto 'keys keys' auto / minmax(0, 3.4fr) minmax(
+        0,
+        8fr
+      );
+    gap: 0 24px;
+    padding: 0 var(--gutter) 16px;
+  }
+  .run:not(:has(.run-wod, .result-side)) {
+    grid-template:
+      'top' auto 'face' minmax(0, 1fr)
+      'controls' auto 'keys' auto / minmax(0, 1fr);
+  }
+  .run-top {
+    min-height: 72px;
+    padding-left: 0;
+  }
+  .run-name {
+    font-size: 1.75rem;
+  }
+  .run-fullscreen {
+    display: grid;
+  }
+  .run-wod,
+  .result-side {
+    align-self: center;
+    max-height: 100%;
+    margin: 0;
+    font-size: clamp(1.5rem, 2.3vw, 2.75rem);
+    line-height: 1.3;
+  }
+  .run-wod[data-turns] {
+    max-height: 100%;
+    margin-inline: -16px 0;
+    font-size: clamp(1.375rem, 1.9vw, 2.25rem);
+  }
+  .turn,
+  .turns-notes {
+    padding-inline: 16px;
+  }
+  .result-side {
+    gap: 28px;
+    justify-items: start;
+    padding: 0;
+    text-align: left;
+  }
+  .result-compare {
+    font-size: clamp(1.5rem, 2.2vw, 2.25rem);
+    line-height: 1.2;
+  }
+  .splits ol {
+    justify-content: flex-start;
+    font-size: 1.25rem;
+  }
+  .run-controls {
+    justify-content: center;
+    gap: 12px;
+  }
+  .big-button {
+    flex: 0 1 240px;
+  }
+  .round-buttons {
+    flex: none;
+  }
+  .round-buttons .big-button {
+    width: 240px;
+    flex: none;
+  }
+  .exit-confirm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .exit-confirm .big-button {
+    width: 200px;
+    flex: none;
+  }
+  .run-shortcuts {
+    display: flex;
+    grid-area: keys;
+    justify-content: center;
+    gap: 24px;
+    padding-top: 10px;
+    color: var(--steel);
+    font-size: 0.875rem;
+  }
+}
+
+/* ---------- Movimiento ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .rack-slot {
+    transition:
+      transform 0.75s var(--ease),
+      opacity 0.5s linear;
+  }
+  .rack {
+    animation: roll-in 1.1s var(--ease) both;
+  }
+  .rack-reading {
+    animation: settle 0.5s var(--ease) 0.18s both;
+  }
+  .setup-title,
+  .pad,
+  .kinds,
+  .steppers {
+    animation: rise 0.7s var(--ease) both;
+  }
+  .pad {
+    animation-delay: 0.08s;
+  }
+  .beat {
+    animation: beat 0.6s var(--ease);
+  }
+  .turn[aria-current] {
+    animation: turn-in 0.45s var(--ease);
+  }
+  .result .plate-band {
+    animation: lap 1.1s var(--ease);
+  }
+
+  .rack-slot[data-active='true'] .plate,
+  .face .plate {
+    view-transition-name: plate;
+  }
+  .rack-reading .digits,
+  .face-reading .digits {
+    view-transition-name: digits;
+  }
+  ::view-transition-group(plate),
+  ::view-transition-group(digits) {
+    animation-duration: 0.55s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes roll-in {
+  from {
+    transform: translateX(46%);
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+@keyframes settle {
+  from {
+    scale: 0.94;
+    opacity: 0;
+  }
+}
+@keyframes beat {
+  from {
+    scale: 1.14;
+  }
+}
+@keyframes turn-in {
+  from {
+    clip-path: inset(0 100% 0 0 round 12px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 12px);
+  }
+}
+@keyframes lap {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .plate-band {
+    stroke: CanvasText;
+  }
+  .kind input:checked + span,
+  .start-button,
+  .big-button {
+    border: 2px solid;
+  }
+}
