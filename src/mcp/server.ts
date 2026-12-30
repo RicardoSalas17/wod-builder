@@ -10,14 +10,11 @@ import type { McpServer } from '@modelcontextprotocol/server';
 
 import { readLink, readLinkInput, showClock, showClockInput } from './tools';
 
-/** Al cambiar la vista se sube el número: los chats guardan la copia anterior por dirección. */
-const VIEW_URI = 'ui://wod-builder/clock-v4.html';
-/** Quien conectó WOD Builder antes sigue pidiendo estas hasta que actualice su conector. */
-const OLD_VIEW_URIS = [
-  'ui://wod-builder/clock-v1.html',
-  'ui://wod-builder/clock-v2.html',
-  'ui://wod-builder/clock-v3.html',
-];
+/**
+ * Los chats guardan una copia de la vista por dirección. Si la vista cambia, hay
+ * que cambiar también la dirección y dejar la anterior para quien ya se conectó.
+ */
+const VIEW_URI = 'ui://wod-builder/clock.html';
 const VIEW_FILE = path.join(process.cwd(), 'src/generated/mcp/clock.html');
 
 export const INSTRUCTIONS = [
@@ -63,30 +60,28 @@ export const registerWodBuilder = (server: McpServer, origin: string): void => {
     async (input) => readLink(input),
   );
 
-  for (const uri of [VIEW_URI, ...OLD_VIEW_URIS]) {
-    registerAppResource(
-      server,
-      uri === VIEW_URI ? 'WOD Builder clock' : `Previous address: ${uri}`,
-      uri,
-      { mimeType: RESOURCE_MIME_TYPE },
-      async () => ({
-        contents: [
-          {
-            uri,
-            mimeType: RESOURCE_MIME_TYPE,
-            text: await readFile(VIEW_FILE, 'utf8'),
-            _meta: {
-              ui: {
-                // Todo viaja en el archivo: la vista no pide nada a internet.
-                csp: { connectDomains: [], resourceDomains: [] },
-                permissions: { clipboardWrite: {} },
-                availableDisplayModes: ['inline', 'fullscreen'],
-                prefersBorder: false,
-              },
+  registerAppResource(
+    server,
+    'WOD Builder clock',
+    VIEW_URI,
+    { mimeType: RESOURCE_MIME_TYPE },
+    async () => ({
+      contents: [
+        {
+          uri: VIEW_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: await readFile(VIEW_FILE, 'utf8'),
+          _meta: {
+            ui: {
+              // Todo viaja en el archivo: la vista no pide nada a internet.
+              csp: { connectDomains: [], resourceDomains: [] },
+              permissions: { clipboardWrite: {} },
+              availableDisplayModes: ['inline', 'fullscreen'],
+              prefersBorder: false,
             },
           },
-        ],
-      }),
-    );
-  }
+        },
+      ],
+    }),
+  );
 };
