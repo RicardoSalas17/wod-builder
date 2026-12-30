@@ -67,6 +67,8 @@ export type ClockSound = {
   setEnabled: (enabled: boolean) => void;
   setMode: (mode: SoundMode) => void;
   preview: () => Promise<void>;
+  /** Avisa cuando el teléfono corta el audio (otra app, una llamada) o lo devuelve. */
+  watch: (listener: (running: boolean) => void) => () => void;
 };
 
 export const createClockSound = (): ClockSound => {
@@ -77,6 +79,7 @@ export const createClockSound = (): ClockSound => {
   let mode: SoundMode = 'loud';
   let silence: HTMLAudioElement | null = null;
   let inUse = false;
+  let notify: ((running: boolean) => void) | null = null;
   let release: ReturnType<typeof setTimeout> | undefined;
 
   // Con el sonido apagado no se toca: en iPhone pausaría la música de la persona.
@@ -119,7 +122,9 @@ export const createClockSound = (): ClockSound => {
   const ensure = (): { context: AudioContext; master: GainNode } => {
     if (!context || !master) {
       applyMode();
-      context = new AudioContext();
+      const created = new AudioContext();
+      created.onstatechange = () => notify?.(created.state === 'running');
+      context = created;
       master = context.createGain();
       master.gain.value = enabled ? VOLUME : 0;
       master.connect(context.destination);
@@ -140,10 +145,9 @@ export const createClockSound = (): ClockSound => {
     });
   };
 
-  const play = (kind: Cue['kind'], delaySeconds: number): void => {
+  const play = (kind: Cue['kind'], at: number): void => {
     const audio = ensure();
     const { hz, seconds } = TONES[kind];
-    const at = audio.context.currentTime + delaySeconds;
     const oscillator = audio.context.createOscillator();
     const envelope = audio.context.createGain();
 
@@ -178,9 +182,12 @@ export const createClockSound = (): ClockSound => {
     unlock,
     schedule: (cues, elapsedMs) => {
       dropPending(0);
+      // La hora se lee una vez: leerla en cada aviso recorre los últimos si el
+      // teléfono va lento.
+      const start = ensure().context.currentTime;
       for (const cue of cues) {
         const delay = (cue.atMs - elapsedMs) / 1000;
-        if (delay >= 0) play(cue.kind, delay);
+        if (delay >= 0) play(cue.kind, start + delay);
       }
     },
     cancel: () => {
@@ -194,8 +201,15 @@ export const createClockSound = (): ClockSound => {
     preview: async () => {
       await unlock();
       dropPending(0);
-      for (const [kind, delay] of PREVIEW) play(kind, delay);
+      const start = ensure().context.currentTime;
+      for (const [kind, delay] of PREVIEW) play(kind, start + delay);
       releaseAfter(PREVIEW[2][1] * 1000 + RELEASE_MS);
+    },
+    watch: (listener) => {
+      notify = listener;
+      return () => {
+        if (notify === listener) notify = null;
+      };
     },
     setEnabled: (next) => {
       enabled = next;

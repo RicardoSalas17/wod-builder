@@ -9,9 +9,14 @@ type Clip = {
   removeAttribute: (name: string) => void;
 };
 
+type Context = { state: string; onstatechange: (() => void) | null };
+
 /** `obeys`: si el iPhone hace caso al ajuste. Dentro de un chat lo ignora. */
-const fakeBrowser = (obeys: boolean | null): { clips: Clip[] } => {
+const fakeBrowser = (
+  obeys: boolean | null,
+): { clips: Clip[]; contexts: Context[] } => {
   const clips: Clip[] = [];
+  const contexts: Context[] = [];
   let type = 'auto';
   const audioSession = {
     get type() {
@@ -29,8 +34,13 @@ const fakeBrowser = (obeys: boolean | null): { clips: Clip[] } => {
   vi.stubGlobal(
     'AudioContext',
     class {
+      state = 'running';
+      onstatechange: (() => void) | null = null;
       currentTime = 0;
       destination = {};
+      constructor() {
+        contexts.push(this);
+      }
       createGain = () => node;
       resume = async () => undefined;
     },
@@ -48,7 +58,7 @@ const fakeBrowser = (obeys: boolean | null): { clips: Clip[] } => {
       }
     },
   );
-  return { clips };
+  return { clips, contexts };
 };
 
 beforeEach(() => {
@@ -102,6 +112,24 @@ describe('sonido con el iPhone en silencio', () => {
     sound.setMode('loud');
     expect(clips).toHaveLength(2);
     expect(clips[1].play).toHaveBeenCalled();
+  });
+
+  it('avisa cuando otra app corta el audio y cuando regresa', async () => {
+    const { contexts } = fakeBrowser(false);
+    const sound = createClockSound();
+    const heard = vi.fn();
+    const unwatch = sound.watch(heard);
+    await sound.unlock();
+
+    contexts[0].state = 'interrupted';
+    contexts[0].onstatechange?.();
+    contexts[0].state = 'running';
+    contexts[0].onstatechange?.();
+    expect(heard.mock.calls).toEqual([[false], [true]]);
+
+    unwatch();
+    contexts[0].onstatechange?.();
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 
   it('lo suelta después del aviso final, no antes', async () => {

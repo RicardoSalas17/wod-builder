@@ -95,8 +95,21 @@ export const useClockCues = (run: WorkoutRun, sound: ClockSound): boolean => {
     const retry = (): void => {
       if (!planned) void plan();
     };
+    // Si otra app corta el audio, el tiempo del audio se detiene: lo programado
+    // sonaría tarde. No se retoma solo, para no pausar la música que se acaba de
+    // poner; lo hace el siguiente toque o el propio teléfono.
+    const follow = (running: boolean): void => {
+      if (document.visibilityState !== 'visible' || running === planned) return;
+      if (running) {
+        void plan();
+        return;
+      }
+      planned = false;
+      setWaiting(true);
+    };
 
     void plan();
+    const unwatch = sound.watch(follow);
     document.addEventListener('visibilitychange', plan);
     // En pantallas táctiles pointerdown no cuenta como permiso para sonar; click sí.
     document.addEventListener('click', retry);
@@ -104,6 +117,7 @@ export const useClockCues = (run: WorkoutRun, sound: ClockSound): boolean => {
     return () => {
       active = false;
       clearTimeout(patience);
+      unwatch();
       document.removeEventListener('visibilitychange', plan);
       document.removeEventListener('click', retry);
       document.removeEventListener('keydown', retry);
