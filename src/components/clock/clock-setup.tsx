@@ -13,7 +13,7 @@ import {
 } from '@/domain/clock';
 import { useClockStore } from '@/stores/use-clock-store';
 
-import { type ClockCopy, fill } from './copy';
+import { type ClockCopy, fill, openingValue } from './copy';
 import { Digits } from './digits';
 import { Plate } from './plate';
 import { Stepper } from './stepper';
@@ -23,20 +23,6 @@ type ClockSetupProps = {
   copy: ClockCopy;
   locale: 'es' | 'en';
   onStart: () => void;
-};
-
-/** Lo que marcará el disco al arrancar. */
-const openingValue = (config: ClockConfig): string => {
-  switch (config.kind) {
-    case 'forTime':
-      return '0:00';
-    case 'amrap':
-      return formatClock(config.durationSec);
-    case 'emom':
-      return formatClock(config.everySec);
-    case 'tabata':
-      return formatClock(config.workSec);
-  }
 };
 
 const summary = (config: ClockConfig, copy: ClockCopy): string => {

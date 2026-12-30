@@ -33,6 +33,8 @@ type RunScreenProps = {
   sound: ClockSound;
   soundButton: ReactNode;
   onExit: () => void;
+  /** Dentro de un chat, la pantalla completa la da el chat y no el navegador. */
+  onFullscreen?: () => void;
 };
 
 /** Nadie hace una ronda en un segundo: un doble toque no debe avanzar dos ni terminar el WOD. */
@@ -62,6 +64,7 @@ export const RunScreen = ({
   sound,
   soundButton,
   onExit,
+  onFullscreen = toggleFullscreen,
 }: RunScreenProps) => {
   const faceRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef<HTMLButtonElement>(null);
@@ -206,7 +209,7 @@ export const RunScreen = ({
             type="button"
             className="icon-button run-fullscreen"
             aria-label={copy.fullscreen}
-            onClick={toggleFullscreen}
+            onClick={onFullscreen}
           >
             <Maximize aria-hidden="true" />
           </button>

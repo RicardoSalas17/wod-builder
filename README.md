@@ -17,6 +17,15 @@ Type a CrossFit workout the way you'd write it on a whiteboard, pick a clock, an
 
 ![AMRAP, EMOM and Tabata running on three phones, each with its own color](docs/clock-phones.jpg)
 
+## Inside an AI chat
+
+WOD Builder is also an [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): ask your assistant for a workout and the clock shows up in the conversation, with the movements next to it.
+
+- **`show_workout_clock`** turns the workout you agreed on into a running clock.
+- **`read_workout_link`** reads a WOD Builder link, so one assistant can write the workout and another can review it.
+
+There is no model or API key on this side: your assistant does the thinking, and WOD Builder checks the result and explains back how it read the workout. Nothing is stored; the workout travels inside the link. The address is `/api/mcp`, with no sign-in. So far it has been tested with the official MCP Apps test host.
+
 ## Decisions worth a look
 
 | Decision | Why | Where |
@@ -25,6 +34,8 @@ Type a CrossFit workout the way you'd write it on a whiteboard, pick a clock, an
 | The clock and the text reader are pure functions, with no React | They can be tested without a browser | [`src/domain`](src/domain) |
 | The reader is conservative | A clock changed for no reason is worse than choosing it yourself | [`detect-clock.ts`](src/domain/detect-clock.ts) |
 | Sounds are scheduled ahead with Web Audio | A busy page would delay a beep that is triggered on time | [`clock-sound.ts`](src/lib/clock-sound.ts) |
+| The chat reuses the app's own clock screen | One engine and one interface, so a fix lands in both places | [`src/mcp`](src/mcp) |
+| A shared workout travels after the `#` of the link | Browsers don't send that part to the server, so there is nothing to store | [`shared-wod.ts`](src/domain/shared-wod.ts) |
 | Results stay on the device | A clock doesn't need an account | [`use-clock-store.ts`](src/stores/use-clock-store.ts) |
 
 ## Stack
@@ -47,6 +58,7 @@ npm run db:generate
 npm run lint
 npm run typecheck
 npm run test:unit
+npm run mcp:build
 ```
 
 ## The first version

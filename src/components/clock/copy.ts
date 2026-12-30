@@ -44,3 +44,17 @@ export const configText = (config: ClockConfig, copy: ClockCopy): string => {
       return `${config.rounds} × ${formatClock(config.workSec)}/${formatClock(config.restSec)}`;
   }
 };
+
+/** Lo que marcará el disco al arrancar. */
+export const openingValue = (config: ClockConfig): string => {
+  switch (config.kind) {
+    case 'forTime':
+      return '0:00';
+    case 'amrap':
+      return formatClock(config.durationSec);
+    case 'emom':
+      return formatClock(config.everySec);
+    case 'tabata':
+      return formatClock(config.workSec);
+  }
+};

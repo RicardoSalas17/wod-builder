@@ -123,6 +123,15 @@
     "splitsMoves": "Time per movement",
     "of": "of"
   },
+  "chat": {
+    "loading": "Setting up the clock…",
+    "failed": "I couldn’t read this workout. Ask the assistant to try again.",
+    "open": "Open in WOD Builder",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "manual": "Copy this link:",
+    "note": "Inside the chat your screen may turn off. To train, open it in WOD Builder."
+  },
   "marketing": {
     "headline": "Design WODs with precision. Coach with intensity.",
     "subtitle": "Build warm-up, strength, and metcon blocks in minutes. Preview the flow live and run a timer built for coaches.",

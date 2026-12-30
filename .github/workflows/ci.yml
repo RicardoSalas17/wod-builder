@@ -24,3 +24,5 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
+      # La vista del chat se arma aparte de Next: aquí se nota si se rompe
+      - run: npm run mcp:build

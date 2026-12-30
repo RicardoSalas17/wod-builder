@@ -1,0 +1,121 @@
+/* Solo la base de Tailwind y la única utilidad que usa el reloj. */
+@import 'tailwindcss' source(none);
+@import '../../app/[locale]/(clock)/clock.css';
+@source inline('sr-only');
+
+/*
+  El chat ajusta el alto del marco al contenido, así que aquí 100dvh no sirve:
+  mediría el mismo marco que está por cambiar. Se fija un alto cómodo y solo en
+  pantalla completa se usa todo el espacio.
+*/
+.box {
+  --font-saira: Saira;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+body,
+body:has(.box) {
+  background: transparent;
+}
+.run {
+  height: 620px;
+}
+[data-mode='fullscreen'] .box {
+  border-radius: 0;
+}
+[data-mode='fullscreen'] .run {
+  height: 100dvh;
+}
+[data-expand='true'] .run-fullscreen {
+  display: grid;
+}
+[data-expand='false'] .run-fullscreen {
+  display: none;
+}
+
+.chat-status {
+  display: grid;
+  place-items: center;
+  height: 620px;
+  padding: 24px;
+  color: var(--steel);
+  text-align: center;
+}
+.chat-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chat-link svg,
+.chat-open svg {
+  width: 18px;
+  height: 18px;
+}
+.chat-wod {
+  font-size: 1.1875rem;
+}
+.chat-explained {
+  margin-top: 10px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.chat-foot {
+  grid-area: controls;
+  padding-top: 12px;
+  color: var(--steel);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.chat-foot > p,
+.chat-manual {
+  padding: 0 8px;
+}
+.chat-foot .big-button {
+  color: var(--chalk);
+}
+.chat-foot .big-button[data-main] {
+  background: var(--plate);
+  color: var(--on);
+}
+.chat-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.big-button .chat-open svg {
+  display: block;
+  flex: none;
+}
+.chat-manual input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgb(241 241 239 / 0.1);
+  color: var(--chalk);
+  font-size: 1rem;
+}
+@media (hover: hover) {
+  .chat-link:hover {
+    color: var(--chalk);
+  }
+}
+
+/* Sin Saira las cifras son casi el doble de anchas que su celda. */
+html:not([data-font='ready']) .digit {
+  display: grid;
+  justify-content: center;
+  scale: 0.6 1;
+}

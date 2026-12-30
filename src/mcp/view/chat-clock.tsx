@@ -1,0 +1,174 @@
+import {
+  type App,
+  type McpUiHostContext,
+  useApp,
+} from '@modelcontextprotocol/ext-apps/react';
+import { useCallback, useEffect, useState } from 'react';
+
+import { ResultScreen } from '@/components/clock/result-screen';
+import { RunScreen } from '@/components/clock/run-screen';
+import { SoundButton } from '@/components/clock/sound-button';
+import { readWodLink, type SharedWod } from '@/domain/shared-wod';
+import { createClockSound } from '@/lib/clock-sound';
+import { chat as chatEn, clock as clockEn } from '@/messages/en.json';
+import { chat as chatEs, clock as clockEs } from '@/messages/es.json';
+import { useClockStore } from '@/stores/use-clock-store';
+
+import { ReadyScreen } from './ready-screen';
+
+type Locale = 'es' | 'en';
+type ChatWod = { wod: SharedWod; link: string; locale: Locale };
+
+// Solo las secciones que se usan: el archivo completo viaja a cada chat.
+const COPY = {
+  en: { clock: clockEn, chat: chatEn },
+  es: { clock: clockEs, chat: chatEs },
+};
+
+const toLocale = (value: unknown): Locale =>
+  typeof value === 'string' && value.toLowerCase().startsWith('es')
+    ? 'es'
+    : 'en';
+
+/** El resultado llega por el chat: se vuelve a validar como cualquier dato de fuera. */
+const readResult = (content: unknown): ChatWod | null => {
+  const { link, language } = (content ?? {}) as Record<string, unknown>;
+  if (typeof link !== 'string') return null;
+  const wod = readWodLink(link);
+  return wod ? { wod, link, locale: toLocale(language) } : null;
+};
+
+/** Nombre corto y estable para guardar el avance de este WOD. */
+const storageKey = (link: string): string => {
+  let hash = 5381;
+  for (const character of link) {
+    hash = (hash * 33 + (character.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return `wod-clock-${hash.toString(36)}`;
+};
+
+/**
+ * Cada WOD guarda su avance aparte: en una conversación puede haber varios
+ * relojes. Si el chat desmonta la vista, al volver sigue en el tiempo correcto.
+ */
+const openWod = async ({ wod, link }: ChatWod): Promise<void> => {
+  useClockStore.persist?.setOptions({ name: storageKey(link) });
+  const { hydrate, loadWod } = useClockStore.getState();
+  await hydrate({ name: '', text: '', kind: null });
+  loadWod(wod);
+};
+
+export const ChatClock = () => {
+  const [sound] = useState(createClockSound);
+  const [chatWod, setChatWod] = useState<ChatWod | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [changes, setChanges] = useState<McpUiHostContext>({});
+
+  const soundOn = useClockStore((state) => state.sound);
+  const run = useClockStore((state) => state.run);
+  const result = useClockStore((state) =>
+    state.run?.markId
+      ? state.marks.find((mark) => mark.id === state.run?.markId)
+      : undefined,
+  );
+
+  const onAppCreated = useCallback((created: App) => {
+    created.ontoolresult = ({ structuredContent, isError }) => {
+      const next = isError ? null : readResult(structuredContent);
+      if (!next) {
+        setFailed(true);
+        return;
+      }
+      void openWod(next).then(() => {
+        setFailed(false);
+        setChatWod(next);
+      });
+    };
+    created.onhostcontextchanged = (change) =>
+      setChanges((previous) => ({ ...previous, ...change }));
+  }, []);
+
+  const { app, error } = useApp({
+    appInfo: { name: 'WOD Builder', version: '1.0.0' },
+    capabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+    onAppCreated,
+  });
+
+  useEffect(() => sound.setEnabled(soundOn), [sound, soundOn]);
+
+  // Lo que dijo el chat al abrir más lo que ha cambiado desde entonces.
+  const host: McpUiHostContext = { ...app?.getHostContext(), ...changes };
+  const locale = chatWod?.locale ?? toLocale(host.locale);
+  const { clock: copy, chat } = COPY[locale];
+  const mode = host.displayMode ?? 'inline';
+  const canExpand = host.availableDisplayModes?.includes('fullscreen') ?? false;
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dataset.mode = mode;
+    document.documentElement.dataset.expand = String(canExpand);
+  }, [locale, mode, canExpand]);
+
+  const changeMode = (next: 'inline' | 'fullscreen'): void => {
+    void app
+      ?.requestDisplayMode({ mode: next })
+      .then(({ mode: actual }) =>
+        setChanges((previous) => ({ ...previous, displayMode: actual })),
+      )
+      // Si el chat no quiere cambiar de tamaño, el reloj sigue donde está.
+      .catch(() => undefined);
+  };
+
+  const { start, close } = useClockStore.getState();
+  const begin = (): void => {
+    // El permiso para sonar solo se da dentro del toque, no después.
+    void sound.unlock();
+    start();
+    // En celular el reloj compite con la conversación: necesita toda la pantalla.
+    if (canExpand && host.platform === 'mobile') changeMode('fullscreen');
+  };
+
+  const screen = (): React.ReactNode => {
+    if (failed || error) return <p className="chat-status">{chat.failed}</p>;
+    if (!app || !chatWod) return <p className="chat-status">{chat.loading}</p>;
+    if (run && result) {
+      return (
+        <ResultScreen
+          key={result.id}
+          copy={copy}
+          mark={result}
+          onClose={close}
+          onRepeat={begin}
+        />
+      );
+    }
+    if (run && !run.markId) {
+      return (
+        <RunScreen
+          key={run.startedAt}
+          copy={copy}
+          run={run}
+          sound={sound}
+          soundButton={<SoundButton copy={copy} />}
+          onExit={close}
+          onFullscreen={() =>
+            changeMode(mode === 'fullscreen' ? 'inline' : 'fullscreen')
+          }
+        />
+      );
+    }
+    return (
+      <ReadyScreen
+        app={app}
+        copy={copy}
+        chat={chat}
+        locale={locale}
+        wod={chatWod.wod}
+        link={chatWod.link}
+        onStart={begin}
+      />
+    );
+  };
+
+  return <main className="box">{screen()}</main>;
+};

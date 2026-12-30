@@ -123,6 +123,15 @@
     "splitsMoves": "Tiempo por ejercicio",
     "of": "de"
   },
+  "chat": {
+    "loading": "Armando el reloj…",
+    "failed": "No pude leer este WOD. Pídele al asistente que lo intente de nuevo.",
+    "open": "Abrir en WOD Builder",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "manual": "Copia este enlace:",
+    "note": "Dentro del chat la pantalla se puede apagar. Para entrenar, ábrelo en WOD Builder."
+  },
   "marketing": {
     "headline": "Diseña WODs con precisión. Entrena con intensidad.",
     "subtitle": "Crea bloques de warm-up, strength y metcon en minutos. Previsualiza el flujo y usa un timer hecho para coaches.",
