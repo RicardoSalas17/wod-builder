@@ -54,9 +54,12 @@ const roomOf = (host: McpUiHostContext): string => {
 const SOUND_KEY = 'wod-clock-sound';
 const readSoundMode = (): SoundMode => {
   try {
+    // De entrada no se le quita la música a nadie.
     return localStorage.getItem(SOUND_KEY) === 'loud' ? 'loud' : 'mix';
   } catch {
-    return 'mix';
+    // Claude no deja guardar nada: habría que elegir en cada reloj, y olvidarlo
+    // con el iPhone en silencio es quedarse sin avisos. Mejor que siempre suene.
+    return 'loud';
   }
 };
 
@@ -82,7 +85,6 @@ const openWod = async ({ wod, link }: ChatWod): Promise<void> => {
 
 export const ChatClock = () => {
   const [sound] = useState(createClockSound);
-  // De entrada no se le quita la música a nadie.
   const [soundMode, setSoundMode] = useState(readSoundMode);
   const [chatWod, setChatWod] = useState<ChatWod | null>(null);
   const [failed, setFailed] = useState(false);
