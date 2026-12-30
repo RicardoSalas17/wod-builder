@@ -50,6 +50,7 @@
     "lastRound": "Última: {time}",
     "pause": "Pausa",
     "resume": "Seguir",
+    "restart": "Reiniciar",
     "addRound": "Marcar ronda",
     "undoRound": "Quitar la última ronda",
     "finish": "Terminé",

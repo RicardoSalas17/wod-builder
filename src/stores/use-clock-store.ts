@@ -60,6 +60,8 @@ type ClockState = {
   start: () => void;
   pause: () => void;
   resume: () => void;
+  /** Vuelve a la preparación con el mismo WOD. */
+  restart: () => void;
   addRound: (elapsedMs: number) => void;
   undoRound: () => void;
   /** Marca la última serie y termina en el mismo instante. */
@@ -203,6 +205,9 @@ export const useClockStore = create<ClockState>()(
         set(({ run }) => (run ? { run: pauseRun(run, Date.now()) } : {})),
       resume: () =>
         set(({ run }) => (run ? { run: resumeRun(run, Date.now()) } : {})),
+      // Con lo que está corriendo, no con el formulario: pudo cambiar después.
+      restart: () =>
+        set(({ run }) => (run ? { run: createRun(run, Date.now()) } : {})),
       addRound: (elapsedMs) =>
         set(({ run }) =>
           run && elapsedMs > 0

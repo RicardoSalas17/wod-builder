@@ -35,10 +35,12 @@ const STALE_AFTER_MS = 30 * 60_000;
 const LONGEST_OPEN_WOD_MS = 3 * 3_600_000;
 
 export const createRun = (
-  wod: { config: ClockConfig; name: string; text: string },
+  { config, name, text }: { config: ClockConfig; name: string; text: string },
   now: number,
 ): WorkoutRun => ({
-  ...wod,
+  config,
+  name,
+  text,
   startedAt: now,
   accMs: -PREP_MS,
   resumedAt: now,

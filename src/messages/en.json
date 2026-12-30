@@ -50,6 +50,7 @@
     "lastRound": "Last: {time}",
     "pause": "Pause",
     "resume": "Resume",
+    "restart": "Restart",
     "addRound": "Count round",
     "undoRound": "Remove last round",
     "finish": "Done",

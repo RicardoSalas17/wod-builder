@@ -39,6 +39,8 @@ type RunScreenProps = {
 
 /** Nadie hace una ronda en un segundo: un doble toque no debe avanzar dos ni terminar el WOD. */
 const MIN_SET_MS = 1000;
+/** Reiniciar aparece donde estaba Pausa: el segundo toque de un doble no cuenta. */
+const DOUBLE_TAP_MS = 500;
 
 /** Tabata va en segundos sueltos: con dos cifras el número crece casi al doble. */
 const showsSeconds = (config: ClockConfig): boolean =>
@@ -67,10 +69,12 @@ export const RunScreen = ({
 }: RunScreenProps) => {
   const faceRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef<HTMLButtonElement>(null);
+  const pausedAtRef = useRef(0);
   const [askingExit, setAskingExit] = useState(false);
 
   const pause = useClockStore((state) => state.pause);
   const resume = useClockStore((state) => state.resume);
+  const restart = useClockStore((state) => state.restart);
   const addRound = useClockStore((state) => state.addRound);
   const undoRound = useClockStore((state) => state.undoRound);
   const finish = useClockStore((state) => state.finish);
@@ -114,7 +118,20 @@ export const RunScreen = ({
     else addRound(elapsed);
   };
   const canUndo = countsRounds && !paused && run.rounds.length > 0;
-  const togglePause = paused ? resume : pause;
+  const togglePause = (): void => {
+    if (paused) {
+      resume();
+      return;
+    }
+    pausedAtRef.current = Date.now();
+    pause();
+  };
+  const startOver = (): void => {
+    if (Date.now() - pausedAtRef.current < DOUBLE_TAP_MS) return;
+    // El permiso para sonar solo se da dentro del toque, no después.
+    void sound.unlock();
+    restart();
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -283,6 +300,11 @@ export const RunScreen = ({
               )}
               <span>{paused ? copy.resume : copy.pause}</span>
             </button>
+            {paused ? (
+              <button type="button" className="big-button" onClick={startOver}>
+                <span>{copy.restart}</span>
+              </button>
+            ) : null}
             {countsRounds && !paused ? (
               <div className="round-buttons">
                 <button

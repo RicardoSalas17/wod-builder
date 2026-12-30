@@ -30,6 +30,20 @@ describe('tiempo de un WOD', () => {
     expect(elapsedOf(resumed, T0 + 1_002_000)).toBe(7_000);
   });
 
+  it('reiniciar empieza de cero con el mismo WOD', () => {
+    const later = T0 + 60_000;
+    const used = {
+      ...pauseRun(start(forTime), later),
+      rounds: [30_000],
+      markId: 'mark',
+    };
+    expect(createRun(used, later)).toEqual({
+      ...start(forTime),
+      startedAt: later,
+      resumedAt: later,
+    });
+  });
+
   it('descarta un WOD olvidado, pero no uno que sigue', () => {
     expect(isStale(start(forTime), T0 + 12 * 60_000)).toBe(false);
     expect(isStale(start(forTime), T0 + 24 * 3_600_000)).toBe(true);
