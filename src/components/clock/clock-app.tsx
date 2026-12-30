@@ -109,7 +109,6 @@ export const ClockApp = ({ copy, locale }: ClockAppProps) => {
           copy={copy}
           run={run}
           sound={sound}
-          soundButton={soundButton}
           onExit={exit}
         />
       </main>

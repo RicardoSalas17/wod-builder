@@ -7,7 +7,6 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { ResultScreen } from '@/components/clock/result-screen';
 import { RunScreen } from '@/components/clock/run-screen';
-import { SoundButton } from '@/components/clock/sound-button';
 import { readWodLink, type SharedWod } from '@/domain/shared-wod';
 import { createClockSound } from '@/lib/clock-sound';
 import { chat as chatEn, clock as clockEn } from '@/messages/en.json';
@@ -36,6 +35,18 @@ const readResult = (content: unknown): ChatWod | null => {
   if (typeof link !== 'string') return null;
   const wod = readWodLink(link);
   return wod ? { wod, link, locale: toLocale(language) } : null;
+};
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+/** Alto que el chat deja usar dentro de la conversación; lo que sobre lo recorta. */
+const roomOf = (host: McpUiHostContext): string => {
+  const { height, maxHeight } = (host.containerDimensions ?? {}) as {
+    height?: number;
+    maxHeight?: number;
+  };
+  const room = height ?? maxHeight;
+  return room ? `${room}px` : '';
 };
 
 /** Nombre corto y estable para guardar el avance de este WOD. */
@@ -102,12 +113,29 @@ export const ChatClock = () => {
   const { clock: copy, chat } = COPY[locale];
   const mode = host.displayMode ?? 'inline';
   const canExpand = host.availableDisplayModes?.includes('fullscreen') ?? false;
+  const insets = host.safeAreaInsets;
+  const room = roomOf(host);
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dataset.mode = mode;
     document.documentElement.dataset.expand = String(canExpand);
   }, [locale, mode, canExpand]);
+
+  useEffect(() => {
+    const { style } = document.documentElement;
+    style.colorScheme = host.theme ?? '';
+    style.setProperty('--room', room);
+    for (const side of SIDES) {
+      style.setProperty(`--host-${side}`, `${insets?.[side] ?? 0}px`);
+    }
+  }, [host.theme, room, insets]);
+
+  useEffect(() => {
+    // ChatGPT deja su cuadro de texto encima de la pantalla completa, también en
+    // computadora. El CSS le aparta lugar por si no viene en los márgenes.
+    document.documentElement.toggleAttribute('data-chatgpt', 'openai' in window);
+  }, []);
 
   const changeMode = (next: 'inline' | 'fullscreen'): void => {
     void app
@@ -149,7 +177,6 @@ export const ChatClock = () => {
           copy={copy}
           run={run}
           sound={sound}
-          soundButton={<SoundButton copy={copy} />}
           onExit={close}
           onFullscreen={() =>
             changeMode(mode === 'fullscreen' ? 'inline' : 'fullscreen')

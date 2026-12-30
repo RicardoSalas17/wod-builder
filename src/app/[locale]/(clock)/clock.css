@@ -156,6 +156,18 @@ body:has(.box) {
   font-size: 0.9375rem;
   font-weight: 500;
 }
+.sound-waiting {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--chalk);
+  white-space: nowrap;
+}
+.sound-waiting svg {
+  width: 20px;
+  height: 20px;
+}
 @media (hover: hover) {
   .icon-button:hover,
   .text-button:hover,

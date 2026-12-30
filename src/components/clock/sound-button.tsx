@@ -6,9 +6,26 @@ import { useClockStore } from '@/stores/use-clock-store';
 
 import type { ClockCopy } from './copy';
 
-export const SoundButton = ({ copy }: { copy: ClockCopy }) => {
+type SoundButtonProps = {
+  copy: ClockCopy;
+  /** El reloj corre, pero el navegador no deja sonar hasta que haya un toque. */
+  waiting?: boolean;
+};
+
+export const SoundButton = ({ copy, waiting = false }: SoundButtonProps) => {
   const soundOn = useClockStore((state) => state.sound);
   const toggleSound = useClockStore((state) => state.toggleSound);
+
+  // Un icono de sonido encendido mentiría. Aquí no se cambia el ajuste: el toque
+  // mismo es el permiso que falta, y lo recoge useClockCues.
+  if (waiting && soundOn) {
+    return (
+      <button type="button" className="text-button sound-waiting">
+        <VolumeX aria-hidden="true" />
+        {copy.soundWaiting}
+      </button>
+    );
+  }
 
   return (
     <button

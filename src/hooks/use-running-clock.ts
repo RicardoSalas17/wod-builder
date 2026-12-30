@@ -55,41 +55,64 @@ export const useRunningClock = (
   return reading;
 };
 
-/** Deja programados los avisos y los rehace al volver, por si el sistema pausó el audio. */
-export const useClockCues = (run: WorkoutRun, sound: ClockSound): void => {
+/** Si en este tiempo el audio no arranca, es que el navegador espera un toque. */
+const UNLOCK_WAIT_MS = 600;
+
+/**
+ * Deja programados los avisos y los rehace al volver, por si el sistema pausó el audio.
+ * Regresa `true` mientras falte un toque para que suenen.
+ */
+export const useClockCues = (run: WorkoutRun, sound: ClockSound): boolean => {
   const { config, accMs, resumedAt, markId } = run;
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     if (resumedAt === null || markId) return;
 
     const cues = listCues(config);
     let active = true;
+    let planned = false;
+    let patience: ReturnType<typeof setTimeout> | undefined;
 
     // Se programa hasta que el audio de verdad corre. Tras recargar la página el
     // navegador lo tiene bloqueado, y programar antes sonaría tarde.
     const plan = async (): Promise<void> => {
       if (document.visibilityState !== 'visible') return;
+      planned = false;
+      clearTimeout(patience);
+      patience = setTimeout(() => setWaiting(true), UNLOCK_WAIT_MS);
       try {
         await sound.unlock();
       } catch {
         return;
       }
-      if (active) sound.schedule(cues, accMs + Date.now() - resumedAt);
+      if (!active) return;
+      clearTimeout(patience);
+      planned = true;
+      setWaiting(false);
+      sound.schedule(cues, accMs + Date.now() - resumedAt);
+    };
+    const retry = (): void => {
+      if (!planned) void plan();
     };
 
     void plan();
     document.addEventListener('visibilitychange', plan);
-    document.addEventListener('pointerdown', plan, { once: true });
-    document.addEventListener('keydown', plan, { once: true });
+    // En pantallas táctiles pointerdown no cuenta como permiso para sonar; click sí.
+    document.addEventListener('click', retry);
+    document.addEventListener('keydown', retry);
     return () => {
       active = false;
+      clearTimeout(patience);
       document.removeEventListener('visibilitychange', plan);
-      document.removeEventListener('pointerdown', plan);
-      document.removeEventListener('keydown', plan);
+      document.removeEventListener('click', retry);
+      document.removeEventListener('keydown', retry);
       // Pausar, terminar o salir: los avisos que faltaban ya no van.
       sound.cancel();
     };
   }, [config, accMs, resumedAt, markId, sound]);
+
+  return waiting && resumedAt !== null;
 };
 
 /** Pantalla encendida mientras corre el WOD. Si el navegador no puede, no pasa nada. */

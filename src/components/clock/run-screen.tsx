@@ -1,7 +1,7 @@
 'use client';
 
 import { Maximize, Pause, Play, Undo2 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   type ClockConfig,
@@ -25,13 +25,13 @@ import { useClockStore } from '@/stores/use-clock-store';
 import { type ClockCopy, fill, roundsText } from './copy';
 import { Face } from './face';
 import { RunWod } from './run-wod';
+import { SoundButton } from './sound-button';
 import { stepsFromSets, stepsFromTurns, visibleTurn } from './wod-steps';
 
 type RunScreenProps = {
   copy: ClockCopy;
   run: WorkoutRun;
   sound: ClockSound;
-  soundButton: ReactNode;
   onExit: () => void;
   /** Dentro de un chat, la pantalla completa la da el chat y no el navegador. */
   onFullscreen?: () => void;
@@ -62,7 +62,6 @@ export const RunScreen = ({
   copy,
   run,
   sound,
-  soundButton,
   onExit,
   onFullscreen = toggleFullscreen,
 }: RunScreenProps) => {
@@ -82,7 +81,7 @@ export const RunScreen = ({
   const reading = useRunningClock(run, faceRef, finish);
   const label = run.name || copy.kinds[config.kind];
 
-  useClockCues(run, sound);
+  const soundWaiting = useClockCues(run, sound);
   useWakeLock(!paused);
   useClockTitle(reading, label);
 
@@ -204,7 +203,7 @@ export const RunScreen = ({
       <header className="run-top">
         <h1 className="run-name">{run.name || copy.untitled}</h1>
         <div className="run-top-actions">
-          {soundButton}
+          <SoundButton copy={copy} waiting={soundWaiting} />
           <button
             type="button"
             className="icon-button run-fullscreen"
