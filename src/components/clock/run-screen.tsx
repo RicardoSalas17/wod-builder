@@ -1,6 +1,6 @@
 'use client';
 
-import { Maximize, Undo2 } from 'lucide-react';
+import { Maximize, Pause, Play, Undo2 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import {
@@ -10,7 +10,8 @@ import {
   PREP_MS,
   totalMs,
 } from '@/domain/clock';
-import { planEmom, turnAt } from '@/domain/emom-plan';
+import { planForTime } from '@/domain/for-time-plan';
+import { turnsOf } from '@/domain/turns-plan';
 import { elapsedOf, type WorkoutRun } from '@/domain/workout-run';
 import {
   useClockCues,
@@ -24,6 +25,7 @@ import { useClockStore } from '@/stores/use-clock-store';
 import { type ClockCopy, fill, roundsText } from './copy';
 import { Face } from './face';
 import { RunWod } from './run-wod';
+import { stepsFromSets, stepsFromTurns, visibleTurn } from './wod-steps';
 
 type RunScreenProps = {
   copy: ClockCopy;
@@ -32,6 +34,9 @@ type RunScreenProps = {
   soundButton: ReactNode;
   onExit: () => void;
 };
+
+/** Nadie hace una ronda en un segundo: un doble toque no debe avanzar dos ni terminar el WOD. */
+const MIN_SET_MS = 1000;
 
 /** Tabata va en segundos sueltos: con dos cifras el número crece casi al doble. */
 const showsSeconds = (config: ClockConfig): boolean =>
@@ -67,6 +72,7 @@ export const RunScreen = ({
   const addRound = useClockStore((state) => state.addRound);
   const undoRound = useClockStore((state) => state.undoRound);
   const finish = useClockStore((state) => state.finish);
+  const completeSet = useClockStore((state) => state.completeSet);
 
   const { config } = run;
   const paused = run.resumedAt === null;
@@ -79,11 +85,33 @@ export const RunScreen = ({
 
   useEffect(() => pauseRef.current?.focus({ preventScroll: true }), []);
 
+  const inPrep = reading.phase === 'prep';
   const countsRounds = config.kind === 'forTime' || config.kind === 'amrap';
   const working = reading.phase === 'work' && !paused;
-  const markRound = (): void => {
-    if (countsRounds && working) addRound(elapsedOf(run, Date.now()));
+
+  const turnsPlan = turnsOf(config, run.text);
+  const turn = visibleTurn(turnsPlan, reading);
+  // "Min 3: descanso" es descanso aunque el EMOM no tenga esa fase.
+  const phase: ClockPhase =
+    reading.phase === 'work' && turn?.rest ? 'rest' : reading.phase;
+
+  const setsPlan = config.kind === 'forTime' ? planForTime(run.text) : null;
+  const total = setsPlan?.sets.length ?? 0;
+  const position = Math.min(run.rounds.length, Math.max(0, total - 1));
+  const isLastSet = total > 0 && position === total - 1;
+
+  const steps =
+    stepsFromTurns(turnsPlan, reading, copy) ??
+    stepsFromSets(setsPlan, position, reading.phase, copy);
+
+  const advance = (): void => {
+    if (!countsRounds || !working) return;
+    const elapsed = elapsedOf(run, Date.now());
+    if (elapsed - (run.rounds.at(-1) ?? 0) < MIN_SET_MS) return;
+    if (isLastSet) completeSet();
+    else addRound(elapsed);
   };
+  const canUndo = countsRounds && !paused && run.rounds.length > 0;
   const togglePause = paused ? resume : pause;
 
   useEffect(() => {
@@ -97,21 +125,16 @@ export const RunScreen = ({
         event.preventDefault();
         togglePause();
       }
-      if (key === 'r') markRound();
-      if (key === 'f') toggleFullscreen();
+      // Flechas y no letras: una letra suelta choca con el dictado por voz y con
+      // los atajos de los lectores de pantalla (WCAG 2.1.4).
+      if (key === 'arrowright' && !askingExit) advance();
+      if (key === 'arrowleft' && !askingExit && canUndo) undoRound();
       if (key === 'escape' && !document.fullscreenElement) setAskingExit(true);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   });
 
-  const inPrep = reading.phase === 'prep';
-  const plan = config.kind === 'emom' ? planEmom(run.text, config) : null;
-  // En la preparación ya se resalta el primero, para llegar listo.
-  const turn = plan ? turnAt(plan, reading.round) : null;
-  // "Min 3: descanso" es descanso aunque el EMOM no tenga esa fase.
-  const phase: ClockPhase =
-    reading.phase === 'work' && turn?.rest ? 'rest' : reading.phase;
   const value =
     inPrep || showsSeconds(config)
       ? String(reading.seconds)
@@ -121,17 +144,46 @@ export const RunScreen = ({
       ? (run.rounds.at(-1) ?? 0) - (run.rounds.at(-2) ?? 0)
       : null;
 
+  const setText = fill(
+    setsPlan?.kind === 'list' ? copy.steps.move : copy.roundShort,
+    { n: position + 1, round: position + 1, total, rounds: total },
+  );
   const onPlate = inPrep
     ? copy.kinds[config.kind]
     : reading.rounds > 0
       ? fill(copy.roundShort, { round: reading.round, rounds: reading.rounds })
-      : config.kind === 'amrap' || run.rounds.length > 0
-        ? roundsText(copy, run.rounds.length)
-        : copy.kinds[config.kind];
-  const spokenRound =
-    reading.round > 0
-      ? fill(copy.roundOf, { round: reading.round, rounds: reading.rounds })
-      : '';
+      : setsPlan
+        ? setText
+        : config.kind === 'amrap' || run.rounds.length > 0
+          ? roundsText(copy, run.rounds.length)
+          : copy.kinds[config.kind];
+
+  const advanceText = !setsPlan
+    ? copy.addRound
+    : isLastSet
+      ? copy.finish
+      : setsPlan.kind === 'list'
+        ? copy.steps.nextMove
+        : setsPlan.sets[position + 1].label
+          ? fill(copy.steps.nextSet, {
+              reps: setsPlan.sets[position + 1].label,
+            })
+          : copy.steps.nextRound;
+  const lastText =
+    lastSplit === null
+      ? null
+      : fill(copy.lastRound, { time: formatClock(lastSplit / 1000) });
+
+  // Todo lo que cambia en pantalla también se dice, para quien no la ve.
+  const spoken = [
+    paused ? copy.paused : phaseText(phase, copy),
+    inPrep ? null : onPlate.replace('/', ` ${copy.of} `),
+    steps?.tag,
+    steps && steps.current >= 0 ? steps.rows[steps.current].join(', ') : null,
+    lastText,
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   // En For Time se cuenta hacia arriba: solo el arranque lleva latido.
   const beat =
@@ -147,7 +199,7 @@ export const RunScreen = ({
       aria-label={label}
     >
       <header className="run-top">
-        <p className="run-name">{run.name || copy.untitled}</p>
+        <h1 className="run-name">{run.name || copy.untitled}</h1>
         <div className="run-top-actions">
           {soundButton}
           <button
@@ -181,16 +233,11 @@ export const RunScreen = ({
         {value}
       </p>
       <p className="sr-only" aria-live="polite">
-        {`${paused ? copy.paused : phaseText(phase, copy)}. ${spokenRound}. ${turn?.lines.join(', ') ?? ''}`}
+        {spoken}
       </p>
 
       {run.text ? (
-        <RunWod
-          label={copy.wodLabel}
-          text={run.text}
-          plan={plan?.alternates ? plan : null}
-          current={turn}
-        />
+        <RunWod label={copy.wodLabel} text={run.text} steps={steps} />
       ) : null}
 
       <div className="run-controls">
@@ -206,7 +253,8 @@ export const RunScreen = ({
             </button>
             <button
               type="button"
-              className="big-button big-button-main"
+              className="big-button"
+              data-main
               autoFocus
               onClick={() => setAskingExit(false)}
             >
@@ -218,33 +266,42 @@ export const RunScreen = ({
             <button
               ref={pauseRef}
               type="button"
-              className={`big-button ${paused ? 'big-button-main' : ''}`}
+              className="big-button"
+              data-main={paused || undefined}
+              // Con cuatro botones no cabe la palabra en un celular.
+              data-compact={
+                (config.kind === 'forTime' && !setsPlan && !paused) || undefined
+              }
               onClick={togglePause}
             >
-              {paused ? copy.resume : copy.pause}
+              {paused ? (
+                <Play aria-hidden="true" />
+              ) : (
+                <Pause aria-hidden="true" />
+              )}
+              <span>{paused ? copy.resume : copy.pause}</span>
             </button>
-            {countsRounds ? (
+            {countsRounds && !paused ? (
               <div className="round-buttons">
                 <button
                   type="button"
-                  className={`big-button ${config.kind === 'amrap' && !paused ? 'big-button-main' : ''}`}
+                  className="big-button"
+                  data-main={
+                    config.kind === 'amrap' || setsPlan ? true : undefined
+                  }
                   disabled={!working}
-                  onClick={markRound}
+                  aria-keyshortcuts="ArrowRight"
+                  onClick={advance}
                 >
-                  {copy.addRound}
-                  {lastSplit !== null ? (
-                    <small>
-                      {fill(copy.lastRound, {
-                        time: formatClock(lastSplit / 1000),
-                      })}
-                    </small>
-                  ) : null}
+                  <span>{advanceText}</span>
+                  {lastText ? <small>{lastText}</small> : null}
                 </button>
-                {run.rounds.length > 0 ? (
+                {canUndo ? (
                   <button
                     type="button"
                     className="icon-button"
                     aria-label={copy.undoRound}
+                    aria-keyshortcuts="ArrowLeft"
                     onClick={undoRound}
                   >
                     <Undo2 aria-hidden="true" />
@@ -252,14 +309,16 @@ export const RunScreen = ({
                 ) : null}
               </div>
             ) : null}
-            {config.kind === 'forTime' ? (
+            {/* Quien no fue marcando sus series termina desde la pausa. */}
+            {config.kind === 'forTime' && (!setsPlan || paused) ? (
               <button
                 type="button"
-                className={`big-button ${paused ? '' : 'big-button-main'}`}
-                disabled={inPrep}
+                className="big-button"
+                data-main={!paused || undefined}
+                disabled={reading.phase === 'prep'}
                 onClick={finish}
               >
-                {copy.finish}
+                <span>{copy.finish}</span>
               </button>
             ) : null}
           </>
@@ -267,8 +326,12 @@ export const RunScreen = ({
       </div>
       <p className="run-shortcuts" aria-hidden="true">
         <span>{copy.shortcuts.pause}</span>
-        {countsRounds ? <span>{copy.shortcuts.round}</span> : null}
-        <span>{copy.shortcuts.fullscreen}</span>
+        {countsRounds ? (
+          <>
+            <span>{copy.shortcuts.round}</span>
+            <span>{copy.shortcuts.undo}</span>
+          </>
+        ) : null}
       </p>
     </section>
   );

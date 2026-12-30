@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { BENCHMARKS } from './benchmarks';
-import { planEmom, turnAt } from './emom-plan';
+import { DEFAULT_CONFIGS } from './clock';
+import { planTurns, turnAt, turnsOf } from './turns-plan';
 
 const minute = { everySec: 60 };
 
@@ -10,14 +11,14 @@ const sequence = (
   rounds: number,
   options: { everySec: number; alternate?: boolean } = minute,
 ): (string | null)[] => {
-  const plan = planEmom(text, options);
+  const plan = planTurns(text, options);
   return Array.from(
     { length: rounds },
     (_, index) => turnAt(plan, index + 1)?.lines.join(' + ') ?? null,
   );
 };
 
-describe('planEmom', () => {
+describe('planTurns', () => {
   it('va por turnos cuando hay un ejercicio por renglón', () => {
     expect(sequence('EMOM 12\n10 burpees\n15 swings\nCorrer 200 m', 5)).toEqual(
       ['10 burpees', '15 swings', 'Correr 200 m', '10 burpees', '15 swings'],
@@ -87,29 +88,29 @@ describe('planEmom', () => {
   });
 
   it('reconoce los minutos de descanso', () => {
-    const plan = planEmom('Min 1: remo\nMin 2: descanso', minute);
+    const plan = planTurns('Min 1: remo\nMin 2: descanso', minute);
     expect(plan.turns.map((turn) => turn.rest)).toEqual([false, true]);
-    expect(turnAt(planEmom('Remo\nRest', minute), 2)?.rest).toBe(true);
+    expect(turnAt(planTurns('Remo\nRest', minute), 2)?.rest).toBe(true);
   });
 
   it('deja todo junto en Chelsea', () => {
     const chelsea = BENCHMARKS.find(({ id }) => id === 'chelsea');
     for (const text of Object.values(chelsea?.text ?? {})) {
-      expect(planEmom(text, minute).alternates).toBe(false);
+      expect(planTurns(text, minute).alternates).toBe(false);
     }
   });
 
   it('en intervalos largos propone la serie completa', () => {
     const text = 'E2MOM x 5\n3 cleans\n5 burpees';
-    expect(planEmom(text, { everySec: 120 }).alternates).toBe(false);
-    expect(planEmom(`${text}\nAlternando`, { everySec: 120 }).alternates).toBe(
+    expect(planTurns(text, { everySec: 120 }).alternates).toBe(false);
+    expect(planTurns(`${text}\nAlternando`, { everySec: 120 }).alternates).toBe(
       true,
     );
   });
 
   it('lo que se elige a mano manda sobre lo que se dedujo', () => {
     const text = 'EMOM 10\n3 cleans\n5 burpees';
-    expect(planEmom(text, { ...minute, alternate: false }).alternates).toBe(
+    expect(planTurns(text, { ...minute, alternate: false }).alternates).toBe(
       false,
     );
     expect(
@@ -118,19 +119,19 @@ describe('planEmom', () => {
   });
 
   it('solo pregunta cuando el texto no lo aclara', () => {
-    expect(planEmom('EMOM 10\n3 cleans\n5 burpees', minute).ambiguous).toBe(
+    expect(planTurns('EMOM 10\n3 cleans\n5 burpees', minute).ambiguous).toBe(
       true,
     );
-    expect(planEmom('Min 1: a\nMin 2: b', minute).ambiguous).toBe(false);
-    expect(planEmom('EMOM 10\n3 cleans', minute).ambiguous).toBe(false);
-    expect(planEmom('', minute)).toMatchObject({
+    expect(planTurns('Min 1: a\nMin 2: b', minute).ambiguous).toBe(false);
+    expect(planTurns('EMOM 10\n3 cleans', minute).ambiguous).toBe(false);
+    expect(planTurns('', minute)).toMatchObject({
       alternates: false,
       ambiguous: false,
     });
   });
 
   it('no toma encabezados ni notas como ejercicio', () => {
-    const plan = planEmom(
+    const plan = planTurns(
       'EMOM 12 min\nAlternando:\n10 burpees\n15 swings\nNota: escalar peso',
       minute,
     );
@@ -140,6 +141,26 @@ describe('planEmom', () => {
       'Alternando:',
       'Nota: escalar peso',
     ]);
+  });
+
+  it.each([
+    ['Tabata\nSentadillas\nPush-ups'],
+    ['Tabata: Sentadillas\nPush-ups'],
+    ['Tabata 8 rondas\n20/10\nSentadillas\nPush-ups'],
+    ['Tabata sentadillas\nTabata push-ups'],
+  ])('en Tabata cambia de ejercicio cada ronda: %j', (text) => {
+    const plan = turnsOf(DEFAULT_CONFIGS.tabata, text);
+    expect(
+      [1, 2, 3].map((round) =>
+        plan ? turnAt(plan, round)?.lines[0].toLowerCase() : null,
+      ),
+    ).toEqual(['sentadillas', 'push-ups', 'sentadillas']);
+  });
+
+  it('un Tabata de un solo ejercicio no tiene turnos', () => {
+    const plan = turnsOf(DEFAULT_CONFIGS.tabata, 'Tabata\nHollow rocks');
+    expect(plan?.alternates).toBe(false);
+    expect(turnsOf(DEFAULT_CONFIGS.amrap, 'a\nb')).toBeNull();
   });
 
   it('no confunde medidas con numeración', () => {

@@ -76,7 +76,7 @@ export const ClockSetup = ({ copy, locale, onStart }: ClockSetupProps) => {
       </div>
 
       <div className="setup-clock">
-        <fieldset className="kinds">
+        <fieldset className="kinds" aria-describedby="wod-explained">
           <legend className="sr-only">{copy.clockLabel}</legend>
           {CLOCK_KINDS.map((option) => (
             <label key={option} className="kind" data-kind={option}>
@@ -113,7 +113,6 @@ export const ClockSetup = ({ copy, locale, onStart }: ClockSetupProps) => {
             </div>
           ))}
           <div className="rack-reading" key={kind}>
-            <p className="face-note">{copy.hints[kind]}</p>
             <Digits value={openingValue(config)} fit="00:00" />
             <p className="face-note face-note-strong">
               {summary(config, copy)}

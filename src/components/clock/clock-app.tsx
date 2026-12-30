@@ -8,10 +8,11 @@ import type { Mark } from '@/domain/workout-run';
 import { Link } from '@/i18n/navigation';
 import { locales } from '@/i18n/routing';
 import { createClockSound } from '@/lib/clock-sound';
-import { useClockStore } from '@/stores/use-clock-store';
+import { INITIAL_KIND, useClockStore } from '@/stores/use-clock-store';
 
 import { ClockSetup } from './clock-setup';
 import type { ClockCopy } from './copy';
+import { readEarlyInput } from './early-input';
 import { MarksList } from './marks-list';
 import { ResultScreen } from './result-screen';
 import { RunScreen } from './run-screen';
@@ -43,7 +44,7 @@ export const ClockApp = ({ copy, locale }: ClockAppProps) => {
   );
 
   useEffect(() => {
-    void useClockStore.getState().hydrate();
+    void useClockStore.getState().hydrate(readEarlyInput(INITIAL_KIND));
   }, []);
   useEffect(() => sound.setEnabled(soundOn), [sound, soundOn]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { planEmom } from '@/domain/emom-plan';
+import { turnsOf } from '@/domain/turns-plan';
 import { useClockStore } from '@/stores/use-clock-store';
 
 import type { ClockCopy } from './copy';
@@ -13,8 +13,8 @@ export const TurnsChoice = ({ copy }: { copy: ClockCopy }) => {
   const setAlternate = useClockStore((state) => state.setAlternate);
 
   if (kind !== 'emom' || config.kind !== 'emom') return null;
-  const plan = planEmom(text, config);
-  if (!plan.ambiguous) return null;
+  const plan = turnsOf(config, text);
+  if (!plan?.ambiguous) return null;
 
   return (
     <fieldset className="turns-choice" data-kind="emom">

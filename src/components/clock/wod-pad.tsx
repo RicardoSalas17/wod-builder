@@ -4,6 +4,7 @@ import { BENCHMARKS } from '@/domain/benchmarks';
 import { useClockStore } from '@/stores/use-clock-store';
 
 import type { ClockCopy } from './copy';
+import { explainWod } from './explain';
 import { TurnsChoice } from './turns-choice';
 
 type WodPadProps = {
@@ -15,6 +16,7 @@ type WodPadProps = {
 export const WodPad = ({ copy, locale }: WodPadProps) => {
   const name = useClockStore((state) => state.name);
   const text = useClockStore((state) => state.text);
+  const config = useClockStore((state) => state.configs[state.kind]);
   const setName = useClockStore((state) => state.setName);
   const setText = useClockStore((state) => state.setText);
   const clearWod = useClockStore((state) => state.clearWod);
@@ -52,6 +54,13 @@ export const WodPad = ({ copy, locale }: WodPadProps) => {
         />
       </div>
 
+      <p id="wod-explained" className="explained" data-kind={config.kind}>
+        <span className="mini-plate" aria-hidden="true" />
+        <span>
+          <strong>{copy.kinds[config.kind]}.</strong>{' '}
+          {explainWod(config, text, copy, locale)}
+        </span>
+      </p>
       <TurnsChoice copy={copy} />
 
       <fieldset className="classics">

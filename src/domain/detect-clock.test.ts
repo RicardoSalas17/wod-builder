@@ -13,6 +13,13 @@ const emom = (everySec: number, rounds: number) => ({
 });
 
 describe('detectClock', () => {
+  it('reconoce escaleras de repeticiones como For Time', () => {
+    const forTime = { kind: 'forTime', capSec: null };
+    expect(detectClock('50-40-30-20-10\nSit-ups')).toEqual(forTime);
+    expect(detectClock('1-2-3-4-5\nBurpees')).toEqual(forTime);
+    expect(detectClock('Back squat\n5-5-5-5-5')).toBeNull();
+  });
+
   it('no toma una lista numerada como duración del EMOM', () => {
     expect(detectClock('EMOM\n1. burpees\n2. remo')).toEqual(emom(60, 10));
     expect(detectClock('EMOM\n1: burpees\n2: remo')).toEqual(emom(60, 10));

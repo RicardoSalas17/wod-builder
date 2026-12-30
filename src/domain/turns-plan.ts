@@ -1,7 +1,10 @@
+import type { ClockConfig } from './clock';
+import { cleanLines, isNote, isRest, readList } from './wod-lines';
+
 /*
   En un EMOM el texto puede decir dos cosas distintas: "un ejercicio por minuto,
   por turnos" o "todo esto cada minuto" (así es Chelsea). Aquí se decide cuál es
-  y qué ejercicio toca en cada ronda.
+  y qué ejercicio toca en cada ronda. En Tabata siempre es por turnos.
 */
 
 export type Turn = {
@@ -11,7 +14,7 @@ export type Turn = {
   rest: boolean;
 };
 
-export type EmomPlan = {
+export type TurnsPlan = {
   /** Lo que no es ejercicio: "EMOM 12", notas. Se muestra, pero nunca se resalta. */
   notes: string[];
   turns: Turn[];
@@ -40,7 +43,6 @@ const ODD_EVEN = new RegExp(
   String.raw`^(?:${MINUTE}\s+)?(impar(?:es)?|odd|par(?:es)?|even)(?:\s+${MINUTE})?\s*${SEPARATOR}\s*(.*)$`,
   'i',
 );
-const LISTED = /^(\d{1,2}|[a-h])(?:\.-\s*|[.):]\s+|-\s+)(.*)$/i;
 
 const range = (from: number, to: number): number[] =>
   Array.from(
@@ -80,54 +82,16 @@ const readLabel = (line: string): Label | null => {
   };
 };
 
-/** Listas "1) 2) 3)" o "A. B. C.": solo valen si van completas y en orden. */
-const readListed = (lines: readonly string[]): (Label | null)[] => {
-  let expected = 1;
-  const labels = lines.map((line): Label | null => {
-    const match = LISTED.exec(line);
-    if (!match) return null;
-    const order = /\d/.test(match[1])
-      ? Number(match[1])
-      : match[1].toLowerCase().charCodeAt(0) - 96;
-    if (order !== expected) return null;
-    expected += 1;
-    return { slots: [order], cycle: order, rest: match[2] };
-  });
-  return expected > 2 ? labels : lines.map(() => null);
-};
-
-const isNote = (line: string): boolean =>
-  /\be\d{0,2}mom\b/i.test(line) ||
-  /^(?:cada|every)\b/i.test(line) ||
-  /^(?:altern|nota|note|ojo|tip\b|escala|scal)/i.test(line) ||
-  /^(?:x\s*)?\d{1,3}\s*(?:min\w*|'|rondas?|rounds?|sets?|series)\.?$/i.test(
-    line,
-  ) ||
-  /:$/.test(line);
-
-/** "EMOM 10: 3 cleans" trae encabezado y ejercicio en el mismo renglón. */
-const splitHeading = (line: string): string[] => {
-  const match = /^((?:.*\be\d{0,2}mom\b|cada\b|every\b)[^:]*:)\s+(\S.*)$/i.exec(
-    line,
+/** Una lista "1) 2) 3)" dice el orden, así que también dice los minutos. */
+const readListed = (lines: readonly string[]): (Label | null)[] =>
+  readList(lines).map((item) =>
+    item ? { slots: [item.order], cycle: item.order, rest: item.text } : null,
   );
-  return match ? [match[1], match[2]] : [line];
-};
 
-const isRest = (lines: readonly string[]): boolean =>
-  lines.length > 0 &&
-  lines.every((line) => /^(?:descans\w*|rest)\b(?!-)/i.test(line));
-
-const cleanLines = (text: string): string[] =>
-  text
-    .split('\n')
-    .map((line) => line.trim().replace(/^[-•*–]\s+/, ''))
-    .filter(Boolean)
-    .flatMap(splitHeading);
-
-export const planEmom = (
+export const planTurns = (
   text: string,
   { everySec, alternate }: { everySec: number; alternate?: boolean },
-): EmomPlan => {
+): TurnsPlan => {
   const lines = cleanLines(text);
   const byMinute = lines.map(readLabel);
   const labels = byMinute.some(Boolean) ? byMinute : readListed(lines);
@@ -188,8 +152,20 @@ export const planEmom = (
 };
 
 /** Qué turno toca en la ronda; null si el WOD no dice nada para ella. */
-export const turnAt = (plan: EmomPlan, round: number): Turn | null => {
+export const turnAt = (plan: TurnsPlan, round: number): Turn | null => {
   if (!plan.alternates) return null;
   const slot = ((Math.max(1, round) - 1) % plan.cycle) + 1;
   return plan.turns.find((turn) => turn.slots.includes(slot)) ?? null;
+};
+
+/** El plan por turnos de un reloj, o null si ese reloj no va por turnos. */
+export const turnsOf = (
+  config: ClockConfig,
+  text: string,
+): TurnsPlan | null => {
+  if (config.kind === 'emom') return planTurns(text, config);
+  // En 20 segundos solo cabe un ejercicio: nunca van todos juntos.
+  if (config.kind === 'tabata')
+    return planTurns(text, { everySec: config.workSec, alternate: true });
+  return null;
 };

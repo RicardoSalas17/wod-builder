@@ -15,6 +15,7 @@ import { detectClock } from '@/domain/detect-clock';
 import { createId } from '@/domain/ids';
 import {
   createRun,
+  elapsedOf,
   isStale,
   type Mark,
   pauseRun,
@@ -24,6 +25,9 @@ import {
 } from '@/domain/workout-run';
 
 const MAX_MARKS = 50;
+
+/** El reloj con el que llega la página desde el servidor. */
+export const INITIAL_KIND: ClockKind = 'forTime';
 
 type ClockState = {
   /** Falso hasta leer lo guardado; evita pintar algo distinto a lo del servidor. */
@@ -38,7 +42,12 @@ type ClockState = {
   sound: boolean;
   run: WorkoutRun | null;
   marks: Mark[];
-  hydrate: () => Promise<void>;
+  /** Recupera lo guardado; lo que ya se escribió en esta visita le gana. */
+  hydrate: (early: {
+    name: string;
+    text: string;
+    kind: ClockKind | null;
+  }) => Promise<void>;
   setName: (name: string) => void;
   setText: (text: string) => void;
   clearWod: () => void;
@@ -52,6 +61,8 @@ type ClockState = {
   resume: () => void;
   addRound: (elapsedMs: number) => void;
   undoRound: () => void;
+  /** Marca la última serie y termina en el mismo instante. */
+  completeSet: () => void;
   finish: () => void;
   close: () => void;
   nudgeReps: (direction: 1 | -1) => void;
@@ -91,21 +102,36 @@ const withDetection = (
   };
 };
 
+const closeRun = (
+  run: WorkoutRun,
+  marks: Mark[],
+  now: number,
+): Partial<ClockState> => {
+  const mark = toMark(run, now, createId('mark'));
+  return {
+    run: { ...pauseRun(run, now), markId: mark.id },
+    marks: [mark, ...marks].slice(0, MAX_MARKS),
+  };
+};
+
 export const useClockStore = create<ClockState>()(
   persist(
     (set, get) => ({
       ready: false,
       name: '',
       text: '',
-      kind: 'forTime',
+      kind: INITIAL_KIND,
       configs: DEFAULT_CONFIGS,
       detectedKey: null,
       sound: true,
       run: null,
       marks: [],
-      hydrate: async () => {
+      hydrate: async (early) => {
         await useClockStore.persist.rehydrate();
-        const { run } = get();
+        const { run, setName, setText, setKind } = get();
+        if (early.name) setName(early.name);
+        if (early.text) setText(early.text);
+        if (early.kind) setKind(early.kind);
         set({
           ready: true,
           run: run && !run.markId && !isStale(run, Date.now()) ? run : null,
@@ -171,16 +197,17 @@ export const useClockStore = create<ClockState>()(
         set(({ run }) =>
           run ? { run: { ...run, rounds: run.rounds.slice(0, -1) } } : {},
         ),
-      finish: () =>
+      completeSet: () =>
         set(({ run, marks }) => {
           if (!run || run.markId) return {};
           const now = Date.now();
-          const mark = toMark(run, now, createId('mark'));
-          return {
-            run: { ...pauseRun(run, now), markId: mark.id },
-            marks: [mark, ...marks].slice(0, MAX_MARKS),
-          };
+          const rounds = [...run.rounds, elapsedOf(run, now)];
+          return closeRun({ ...run, rounds }, marks, now);
         }),
+      finish: () =>
+        set(({ run, marks }) =>
+          !run || run.markId ? {} : closeRun(run, marks, Date.now()),
+        ),
       close: () => set({ run: null }),
       nudgeReps: (direction) =>
         set(({ run, marks }) => ({

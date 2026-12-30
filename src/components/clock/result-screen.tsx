@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 import { formatClock } from '@/domain/clock';
+import { planForTime } from '@/domain/for-time-plan';
 import { isBetter, type Mark, previousBest } from '@/domain/workout-run';
 import { useClockStore } from '@/stores/use-clock-store';
 
@@ -51,22 +52,24 @@ export const ResultScreen = ({
   // El foco pasa al resultado para que un lector de pantalla lo anuncie.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
 
+  const plan = kind === 'forTime' ? planForTime(mark.text) : null;
+  const isList = plan?.kind === 'list';
   const isRounds = kind === 'amrap';
   const rounds = roundsText(copy, mark.rounds);
   // En AMRAP el número grande ya son las rondas: abajo va solo la palabra.
   const bottom = isRounds
     ? `${rounds.replace(/^\d+ /, '')}${mark.reps > 0 ? ` + ${mark.reps}` : ''}`
-    : mark.rounds > 0
+    : mark.rounds > 0 && !isList
       ? rounds
       : copy.kinds[kind];
 
   return (
     <section className="run result" data-kind={kind} data-phase="done">
       <header className="run-top">
-        <h2 ref={headingRef} tabIndex={-1} className="run-name">
+        <h1 ref={headingRef} tabIndex={-1} className="run-name">
           {mark.name || copy.untitled}
           <span className="sr-only">: {markResult(mark)}</span>
-        </h2>
+        </h1>
       </header>
 
       <Face
@@ -93,10 +96,15 @@ export const ResultScreen = ({
         ) : null}
         {mark.splits.length > 1 ? (
           <div className="splits">
-            <h3>{copy.splits}</h3>
-            <ol>
+            <h2>{isList ? copy.splitsMoves : copy.splits}</h2>
+            <ol data-named={isList || undefined}>
               {mark.splits.map((split, index) => (
-                <li key={index}>{formatClock(split / 1000)}</li>
+                <li key={index}>
+                  {plan?.sets[index]?.label ? (
+                    <span>{plan.sets[index].label}</span>
+                  ) : null}
+                  {formatClock(split / 1000)}
+                </li>
               ))}
             </ol>
           </div>
@@ -109,7 +117,8 @@ export const ResultScreen = ({
         </button>
         <button
           type="button"
-          className="big-button big-button-main"
+          className="big-button"
+          data-main
           onClick={onClose}
         >
           {copy.close}

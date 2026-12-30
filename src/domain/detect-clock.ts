@@ -100,6 +100,15 @@ const detectAmrap = (text: string): ClockConfig | null => {
     : { ...DEFAULT_CONFIGS.amrap };
 };
 
+/** "50-40-30-20-10": repeticiones que solo suben o bajan. "5-5-5" es fuerza. */
+const hasLadder = (text: string): boolean => {
+  const match = /(?:^|\n) *(\d{1,3}(?:-\d{1,3}){2,})(?![-\d])/.exec(text);
+  if (!match) return false;
+  const reps = match[1].split('-').map(Number);
+  const steps = reps.slice(1).map((value, index) => value - reps[index]);
+  return steps.every((step) => step < 0) || steps.every((step) => step > 0);
+};
+
 const detectForTime = (text: string): ClockConfig | null => {
   const cap = firstMatch(text, [
     new RegExp(
@@ -110,7 +119,8 @@ const detectForTime = (text: string): ClockConfig | null => {
     ),
   ]);
   if (cap) return { kind: 'forTime', capSec: toSeconds(cap[1]) || null };
-  return /\b(?:for time|por tiempo|a tiempo|rft)\b|\b21-15-9\b/.test(text)
+  return /\b(?:for time|por tiempo|a tiempo|rft)\b|\b21-15-9\b/.test(text) ||
+    hasLadder(text)
     ? { ...DEFAULT_CONFIGS.forTime }
     : null;
 };

@@ -18,12 +18,6 @@
       "emom": "EMOM",
       "tabata": "Tabata"
     },
-    "hints": {
-      "forTime": "Lo antes posible",
-      "amrap": "Rondas sin parar",
-      "emom": "Serie por intervalo",
-      "tabata": "Fuerte y descansa"
-    },
     "fields": {
       "cap": "Tope",
       "duration": "Duración",
@@ -65,8 +59,8 @@
     "fullscreen": "Pantalla completa",
     "shortcuts": {
       "pause": "Espacio: pausa",
-      "round": "R: ronda",
-      "fullscreen": "F: pantalla completa"
+      "round": "→ avanzar",
+      "undo": "← deshacer"
     },
     "done": "Hecho",
     "capped": "Llegaste al tope",
@@ -93,7 +87,41 @@
       "perRound": "Cada ronda toca",
       "one": "Un ejercicio",
       "all": "Todos"
-    }
+    },
+    "explain": {
+      "forTime": "Haz todo lo más rápido que puedas.",
+      "scheme": "Haz {first} de cada ejercicio, luego {rest}, lo más rápido que puedas.",
+      "schemeOne": "Haz {first} repeticiones, luego {rest}, lo más rápido que puedas.",
+      "schemeMixed": "Son {n} rondas y las repeticiones cambian en cada una. Hazlas lo más rápido que puedas.",
+      "rounds": "Haz la lista completa {n} veces, lo más rápido que puedas.",
+      "list": "Haz la lista en orden, una sola vez, lo más rápido que puedas.",
+      "cap": "Tienes {time} como máximo.",
+      "amrap": "Haz todas las rondas que alcances en {time}.",
+      "amrapList": "Repite la lista todas las veces que alcances en {time}.",
+      "everyMinute": "minuto",
+      "emom": "Cada {every} empieza una ronda: haz todo y descansa lo que sobre. Son {n} rondas.",
+      "emomTurns": "Cada {every} toca un ejercicio distinto: hazlo y descansa lo que sobre. Son {n} rondas.",
+      "tabata": "{work} a tope y {rest} de descanso, {n} veces.",
+      "tabataTurns": "Cambias de ejercicio en cada ronda.",
+      "minutes": {
+        "one": "{n} minuto",
+        "other": "{n} minutos"
+      },
+      "seconds": {
+        "one": "{n} segundo",
+        "other": "{n} segundos"
+      }
+    },
+    "steps": {
+      "first": "Primero",
+      "next": "Sigue",
+      "nextRound": "Siguiente ronda",
+      "nextSet": "Siguiente: {reps}",
+      "nextMove": "Siguiente",
+      "move": "Ejercicio {n}/{total}"
+    },
+    "splitsMoves": "Tiempo por ejercicio",
+    "of": "de"
   },
   "marketing": {
     "headline": "Diseña WODs con precisión. Entrena con intensidad.",

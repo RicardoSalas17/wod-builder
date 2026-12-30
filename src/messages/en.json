@@ -18,12 +18,6 @@
       "emom": "EMOM",
       "tabata": "Tabata"
     },
-    "hints": {
-      "forTime": "As fast as you can",
-      "amrap": "Nonstop rounds",
-      "emom": "One set per interval",
-      "tabata": "Go hard, then rest"
-    },
     "fields": {
       "cap": "Time cap",
       "duration": "Duration",
@@ -65,8 +59,8 @@
     "fullscreen": "Full screen",
     "shortcuts": {
       "pause": "Space: pause",
-      "round": "R: round",
-      "fullscreen": "F: full screen"
+      "round": "→ advance",
+      "undo": "← undo"
     },
     "done": "Done",
     "capped": "You hit the cap",
@@ -93,7 +87,41 @@
       "perRound": "Each round, do",
       "one": "One movement",
       "all": "All of them"
-    }
+    },
+    "explain": {
+      "forTime": "Do all the work as fast as you can.",
+      "scheme": "Do {first} of each movement, then {rest}, as fast as you can.",
+      "schemeOne": "Do {first} reps, then {rest}, as fast as you can.",
+      "schemeMixed": "There are {n} rounds and the reps change in each one. Go as fast as you can.",
+      "rounds": "Do the whole list {n} times, as fast as you can.",
+      "list": "Do the list in order, once, as fast as you can.",
+      "cap": "You have {time} at most.",
+      "amrap": "Do as many rounds as you can in {time}.",
+      "amrapList": "Repeat the list as many times as you can in {time}.",
+      "everyMinute": "minute",
+      "emom": "Every {every} a new round starts: do it all and rest with the time left. {n} rounds in total.",
+      "emomTurns": "Every {every} you do a different movement, then rest with the time left. {n} rounds in total.",
+      "tabata": "{work} all out and {rest} of rest, {n} times.",
+      "tabataTurns": "You switch movements every round.",
+      "minutes": {
+        "one": "{n} minute",
+        "other": "{n} minutes"
+      },
+      "seconds": {
+        "one": "{n} second",
+        "other": "{n} seconds"
+      }
+    },
+    "steps": {
+      "first": "First",
+      "next": "Next",
+      "nextRound": "Next round",
+      "nextSet": "Next: {reps}",
+      "nextMove": "Next",
+      "move": "Movement {n}/{total}"
+    },
+    "splitsMoves": "Time per movement",
+    "of": "of"
   },
   "marketing": {
     "headline": "Design WODs with precision. Coach with intensity.",
