@@ -125,6 +125,35 @@
     "splitsMoves": "Time per movement",
     "of": "of"
   },
+  "connect": {
+    "nav": "In ChatGPT and Claude",
+    "title": "Also in ChatGPT and Claude",
+    "lead": "Ask for a workout and this same clock shows up in the conversation. You connect it once, on the web; after that it works in the phone app too.",
+    "address": "Address to connect",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy it by hand",
+    "claude": {
+      "name": "Claude",
+      "open": "Open <a>Connectors</a>.",
+      "add": "Select <b>+ Add</b>, then <b>Add custom connector</b>.",
+      "paste": "Paste the address, select <b>Continue</b> and then <b>Add</b>.",
+      "note": "The free plan allows only one custom connector.",
+      "guide": "Claude guide"
+    },
+    "chatgpt": {
+      "name": "ChatGPT",
+      "open": "Open <a>Plugins</a>.",
+      "add": "Select <b>+</b>, then <b>Add custom MCP server</b>.",
+      "paste": "Name it “WOD Builder”, paste the address and choose no authentication.",
+      "create": "Accept the warning and select <b>Create as a plugin</b>.",
+      "note": "If you don’t see the option, your plan or work account doesn’t include it.",
+      "guide": "ChatGPT guide"
+    },
+    "try": "Now, in a new conversation, type",
+    "prompt": "Build me a 12-minute EMOM and show me the WOD Builder clock",
+    "privacy": "No account or key needed, and WOD Builder doesn’t store what you type."
+  },
   "chat": {
     "sound": "Sound",
     "soundMix": "With my music",

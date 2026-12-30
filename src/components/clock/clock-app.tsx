@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { readWodLink } from '@/domain/shared-wod';
@@ -21,6 +21,9 @@ import { SoundButton } from './sound-button';
 type ClockAppProps = {
   copy: ClockCopy;
   locale: 'es' | 'en';
+  chatLink: string;
+  /** Llega armada del servidor: son textos fijos, no hace falta mandarlos como código. */
+  chatGuide: ReactNode;
 };
 
 /** El disco de una pantalla crece hasta la otra. Sin soporte, el cambio es directo. */
@@ -42,7 +45,12 @@ const openSharedWod = (): void => {
   history.replaceState(history.state, '', location.pathname + location.search);
 };
 
-export const ClockApp = ({ copy, locale }: ClockAppProps) => {
+export const ClockApp = ({
+  copy,
+  locale,
+  chatLink,
+  chatGuide,
+}: ClockAppProps) => {
   const [sound] = useState(createClockSound);
   const soundOn = useClockStore((state) => state.sound);
   const run = useClockStore((state) => state.run);
@@ -123,6 +131,9 @@ export const ClockApp = ({ copy, locale }: ClockAppProps) => {
           WOD Builder
         </Link>
         <div className="site-actions">
+          <a href="#chat" className="site-chat">
+            {chatLink}
+          </a>
           <nav aria-label={copy.language} className="languages">
             {locales.map((option) => (
               <Link
@@ -142,6 +153,7 @@ export const ClockApp = ({ copy, locale }: ClockAppProps) => {
       <main id="main-content">
         <ClockSetup copy={copy} locale={locale} onStart={begin} />
         <MarksList copy={copy} locale={locale} onRepeat={prepare} />
+        {chatGuide}
       </main>
     </>
   );

@@ -125,6 +125,35 @@
     "splitsMoves": "Tiempo por ejercicio",
     "of": "de"
   },
+  "connect": {
+    "nav": "En ChatGPT y Claude",
+    "title": "También en ChatGPT y Claude",
+    "lead": "Pides el WOD platicando y este mismo reloj aparece en la conversación. Se conecta una sola vez, desde la versión web; después también funciona en la app del celular.",
+    "address": "Dirección para conectar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "Cópialo a mano",
+    "claude": {
+      "name": "Claude",
+      "open": "Abre <a>Conectores</a>.",
+      "add": "Toca <b>+ Añadir</b> y luego <b>Añadir conector personalizado</b>.",
+      "paste": "Pega la dirección, toca <b>Continuar</b> y después <b>Añadir</b>.",
+      "note": "El plan gratis solo permite un conector propio.",
+      "guide": "Guía de Claude"
+    },
+    "chatgpt": {
+      "name": "ChatGPT",
+      "open": "Abre <a>Complementos</a>.",
+      "add": "Toca <b>+</b> y elige <b>Agregar servidor MCP personalizado</b>.",
+      "paste": "Ponle “WOD Builder”, pega la dirección y elige que no lleva autenticación.",
+      "create": "Acepta el aviso y toca <b>Crear como complemento</b>.",
+      "note": "Si no ves la opción, tu plan o tu cuenta de trabajo no la incluye.",
+      "guide": "Guía de ChatGPT"
+    },
+    "try": "Ahora, en una conversación nueva, escribe",
+    "prompt": "Ármame un EMOM de 12 minutos y muéstrame el reloj de WOD Builder",
+    "privacy": "No pide cuenta ni llave, y WOD Builder no guarda lo que escribes."
+  },
   "chat": {
     "sound": "Sonido",
     "soundMix": "Con mi música",
