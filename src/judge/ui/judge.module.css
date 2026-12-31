@@ -1,0 +1,812 @@
+/*
+  El mismo box que el reloj, con la luz del juez como en halterofilia: blanca si vale,
+  roja si no. Fuera de esa luz todo es tiza sobre caucho, así que el rojo solo significa
+  una cosa.
+
+  Es un módulo y no una hoja global: Next no quita las globales al cambiar de página, y
+  nada de esto debe tocar al reloj. Por lo mismo repite sus colores en vez de pedírselos.
+*/
+.judge {
+  --floor: #0b0b0c;
+  --rubber: #17181a;
+  --chalk: #f1f1ef;
+  --steel: #a4a7ac;
+  --line: rgb(241 241 239 / 0.14);
+  --red: #d92d26;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(20px, 4vw, 56px);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--floor);
+  color: var(--chalk);
+  color-scheme: dark;
+  font-family: var(--font-saira), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-rendering: geometricPrecision;
+}
+body:has(.judge) {
+  background: #0b0b0c;
+}
+.judge :focus-visible {
+  outline: 2px solid var(--chalk);
+  outline-offset: 3px;
+}
+.judge h1:focus {
+  outline: none;
+}
+.judge button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.judge strong {
+  font-weight: 700;
+}
+
+.floor {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: var(--steel);
+  opacity: 0.2;
+  pointer-events: none;
+}
+.skip {
+  position: fixed;
+  top: -80px;
+  left: 16px;
+  z-index: 10;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--chalk);
+  color: var(--floor);
+  font-weight: 600;
+}
+.skip:focus {
+  top: 12px;
+}
+.picker {
+  display: none;
+}
+
+/* ---------- Cabecera ---------- */
+.top {
+  /* La letra de los títulos es más alta que su renglón: sin esto tapa los enlaces. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 var(--gutter);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  font-stretch: 80%;
+}
+.brand span {
+  width: 24px;
+  height: 24px;
+  border: 5px solid var(--chalk);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--floor) 0 3px, #8f9297 3.5px);
+}
+.languages {
+  display: flex;
+}
+.languages a {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.languages a[aria-current] {
+  color: var(--chalk);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* ---------- Preparar ---------- */
+.setup {
+  display: grid;
+  gap: 24px;
+  padding: 8px var(--gutter) 0;
+}
+.title {
+  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 5.25rem);
+  font-weight: 700;
+  font-stretch: 62%;
+  line-height: 0.95;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.lead {
+  max-width: 34em;
+  margin-top: 14px;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.note {
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.note a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.form {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.movements {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--rubber);
+}
+.movement > span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  min-height: 64px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 0.35s var(--ease),
+    color 0.2s;
+}
+.movement strong {
+  display: block;
+  font-size: 1.125rem;
+  font-stretch: 85%;
+}
+.movement svg {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.movement input:checked + span {
+  background: var(--chalk);
+  color: var(--floor);
+}
+.movement input:focus-visible + span,
+.goal input:focus-visible + span {
+  outline: 2px solid var(--chalk);
+  outline-offset: 2px;
+}
+.setUp {
+  color: var(--steel);
+  text-wrap: pretty;
+}
+.setUp strong {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.goals {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.goals legend {
+  float: left;
+  margin-right: 8px;
+}
+.goal span {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--steel);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+.goal input:checked + span {
+  border-color: var(--chalk);
+  color: var(--chalk);
+}
+.trouble {
+  padding: 14px 18px;
+  border-left: 4px solid var(--red);
+  background: var(--rubber);
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* En celular empezar queda siempre a la mano; lo demás se encuentra bajando. */
+.form .actions {
+  display: contents;
+}
+.form .main {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 1;
+  box-shadow: 0 14px 0 14px var(--floor);
+}
+.main,
+.other {
+  display: inline-flex;
+  flex: 1 1 210px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 0 24px;
+  border-radius: 16px;
+  font-weight: 700;
+  font-stretch: 78%;
+  font-size: 1.375rem;
+  transition:
+    background-color 0.2s,
+    scale 0.2s var(--ease);
+}
+.main {
+  background: var(--chalk);
+  color: var(--floor);
+}
+.other {
+  background: rgb(241 241 239 / 0.12);
+}
+.main:active,
+.other:active {
+  scale: 0.98;
+}
+.main svg,
+.other svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+/* ---------- Ejemplo ---------- */
+.demo {
+  min-width: 0;
+}
+.stage {
+  position: relative;
+  height: clamp(250px, 70vw, 400px);
+}
+.figure {
+  display: block;
+  width: calc(100% + var(--gutter));
+  height: 100%;
+}
+.tally {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  width: 26%;
+  pointer-events: none;
+}
+.tallyCount {
+  font-size: clamp(6rem, 30vw, 9rem);
+  font-weight: 700;
+  font-stretch: 50%;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.76;
+}
+.tallyFault {
+  position: absolute;
+  bottom: 0;
+  width: max-content;
+  max-width: 100%;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+.tallyFault strong {
+  display: block;
+  font-size: 1.875rem;
+  font-stretch: 55%;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.play {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--rubber);
+  color: var(--steel);
+}
+.play svg {
+  width: 18px;
+  height: 18px;
+}
+.demo .note {
+  margin-top: 12px;
+}
+
+/* Las decisiones en fila: círculo lleno si vale, cruz si no. */
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.marks li {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--chalk);
+}
+.marks li[data-fault] {
+  background: none;
+}
+.marks li[data-fault]::before,
+.marks li[data-fault]::after {
+  content: '';
+  position: absolute;
+  inset: 7px -1px;
+  border-radius: 2px;
+  background: #ff4a40;
+  rotate: 45deg;
+}
+.marks li[data-fault]::after {
+  rotate: -45deg;
+}
+
+/* ---------- Cómo decide ---------- */
+.how {
+  padding: clamp(56px, 9vw, 104px) var(--gutter) 88px;
+}
+.how h2 {
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-weight: 700;
+  font-stretch: 70%;
+  line-height: 1.1;
+}
+.how ul {
+  display: grid;
+  gap: 28px 48px;
+  margin: 28px 0;
+}
+.how li {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  text-wrap: pretty;
+}
+.how h3 {
+  margin-bottom: 6px;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-stretch: 80%;
+}
+
+/* ---------- La luz del juez ---------- */
+.lamp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--lamp, 200px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 25%, #26282b, #141517);
+  box-shadow:
+    inset 0 0 0 1px rgb(241 241 239 / 0.24),
+    0 8px 40px rgb(0 0 0 / 0.5);
+  font-size: calc(var(--lamp, 200px) * 0.62);
+  font-weight: 700;
+  font-stretch: 50%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ---------- Cargando ---------- */
+.loading {
+  --lamp: clamp(180px, 46vmin, 340px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 28px;
+  min-height: 100dvh;
+  padding: var(--gutter);
+  text-align: center;
+}
+.loading .lamp {
+  position: relative;
+  font-size: calc(var(--lamp) * 0.4);
+}
+.loading .lamp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--chalk) calc(var(--done) * 1turn),
+    transparent 0
+  );
+  mask: radial-gradient(closest-side, transparent 91%, #000 92%);
+}
+.loading strong {
+  display: block;
+  font-size: 1.75rem;
+  font-stretch: 75%;
+  line-height: 1.2;
+}
+.loading p {
+  color: var(--steel);
+}
+.loading p strong {
+  color: var(--chalk);
+}
+
+/* ---------- Juzgando ---------- */
+.live {
+  --lamp: clamp(140px, 38vmin, 320px);
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100dvh;
+  overflow: clip;
+  background: #000;
+}
+.live > * {
+  grid-area: 1 / 1;
+}
+.view {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.liveTop {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 4px;
+  padding: 8px max(12px, env(safe-area-inset-right)) 28px
+    max(16px, env(safe-area-inset-left));
+  background: linear-gradient(rgb(11 11 12 / 0.75), transparent);
+}
+.liveTop h1 {
+  flex: 1;
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 80%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+.icon svg {
+  width: 22px;
+  height: 22px;
+}
+.finish {
+  flex: none;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: rgb(241 241 239 / 0.16);
+  font-weight: 700;
+  font-stretch: 85%;
+}
+.cue {
+  z-index: 1;
+  align-self: start;
+  justify-self: center;
+  max-width: calc(100% - 2 * var(--gutter));
+  margin-top: 76px;
+  padding: 12px 24px;
+  border-radius: 16px;
+  background: var(--chalk);
+  color: var(--floor);
+  font-size: clamp(1.5rem, 5.5vmin, 3.25rem);
+  font-weight: 700;
+  font-stretch: 72%;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
+.score {
+  z-index: 1;
+  display: grid;
+  align-self: end;
+  justify-self: start;
+  justify-items: start;
+  gap: 14px;
+  max-width: 100%;
+  padding: 0 var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
+}
+.score .lamp[data-call='rep'] {
+  background: var(--chalk);
+  color: var(--floor);
+}
+.score .lamp[data-call='fault'] {
+  background: var(--red);
+}
+.score .marks {
+  padding: 6px;
+}
+.slow {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgb(11 11 12 / 0.7);
+}
+/* La falta tiñe toda la pantalla: a tres metros se nota de reojo. */
+.fault {
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  /* Más arriba del centro, para que la cuenta no lo tape. */
+  padding: var(--gutter) var(--gutter) calc(var(--lamp) * 0.75);
+  background: rgb(217 45 38 / 0.72);
+  font-size: clamp(1.5rem, 6vmin, 3.5rem);
+  font-weight: 700;
+  font-stretch: 72%;
+  line-height: 1.1;
+  text-align: center;
+  pointer-events: none;
+}
+.fault strong {
+  font-size: min(34vw, 42vh);
+  font-stretch: 50%;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+/* ---------- Resultado ---------- */
+.result {
+  padding: 8px var(--gutter) 72px;
+}
+.total {
+  font-size: clamp(3.5rem, 2rem + 8vw, 8rem);
+  font-weight: 700;
+  font-stretch: 52%;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+}
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 20px 14px;
+  margin: 32px 0;
+}
+.photos img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: var(--rubber);
+}
+.photos li[data-fault] img {
+  outline: 3px solid var(--red);
+  outline-offset: -3px;
+}
+.photos p {
+  margin-top: 8px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.photos strong {
+  display: block;
+  color: var(--chalk);
+  font-size: 1.125rem;
+  font-stretch: 85%;
+}
+.result .actions {
+  max-width: 560px;
+}
+.mistake {
+  max-width: 44em;
+  margin-top: 40px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+.mistake button {
+  display: block;
+  min-height: 44px;
+  color: var(--chalk);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .languages a:hover,
+  .note a:hover,
+  .play:hover {
+    color: var(--chalk);
+  }
+  .main:hover {
+    background: #fff;
+  }
+  .other:hover,
+  .finish:hover {
+    background: rgb(241 241 239 / 0.24);
+  }
+  .icon:hover {
+    background: rgb(241 241 239 / 0.14);
+  }
+}
+
+@media (min-width: 480px) {
+  .movements {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 700px) {
+  .form .actions {
+    display: flex;
+  }
+  .form .main {
+    position: static;
+    box-shadow: none;
+  }
+  .how ul {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .photos {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+
+/* ---------- Escritorio ---------- */
+@media (min-width: 1000px) {
+  .setup {
+    grid-template:
+      'intro demo' auto
+      'form demo' 1fr / minmax(0, 5fr) minmax(0, 7fr);
+    gap: 28px clamp(32px, 5vw, 88px);
+    min-height: calc(100dvh - 64px);
+    padding-top: clamp(16px, 6vh, 72px);
+  }
+  .intro {
+    grid-area: intro;
+  }
+  .demo {
+    grid-area: demo;
+  }
+  .form {
+    grid-area: form;
+    align-content: start;
+  }
+  .title {
+    font-size: min(5.6vw, 5.25rem);
+  }
+  .stage {
+    height: clamp(380px, 100dvh - 64px - 200px, 640px);
+  }
+  .tallyCount {
+    font-size: min(15vw, 15rem);
+  }
+  .tallyFault {
+    position: static;
+    min-height: 5.5rem;
+    font-size: 1.25rem;
+  }
+  .tallyFault strong {
+    font-size: 3.5rem;
+  }
+  .marks {
+    gap: 8px;
+  }
+  .marks li {
+    width: 22px;
+    height: 22px;
+  }
+  .marks li[data-fault]::before,
+  .marks li[data-fault]::after {
+    inset: 9px -1px;
+  }
+}
+
+/* ---------- Movimiento ---------- */
+.fault {
+  animation: fault 1.5s var(--ease) both;
+}
+@keyframes fault {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.score .lamp[data-call] {
+  animation: lamp-off 1.3s linear both;
+}
+@keyframes lamp-off {
+  70% {
+    color: inherit;
+  }
+  100% {
+    background: #17181a;
+    color: var(--chalk);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Ya bajó todo, pero la tarjeta gráfica tarda unos segundos: que no parezca trabado. */
+  .loading .lamp[aria-valuenow='100']::before {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+  .cue {
+    animation: rise 0.4s var(--ease) both;
+  }
+  .fault strong {
+    animation: stamp 0.35s var(--ease) both;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+@keyframes stamp {
+  from {
+    scale: 1.25;
+  }
+}
+
+@media (forced-colors: active) {
+  .main,
+  .other,
+  .finish,
+  .lamp {
+    border: 2px solid;
+  }
+  .movement input:checked + span,
+  .goal input:checked + span {
+    outline: 3px solid Highlight;
+  }
+}
