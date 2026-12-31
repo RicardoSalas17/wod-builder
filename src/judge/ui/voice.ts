@@ -3,7 +3,8 @@ import type { JudgeLocale } from '../copy';
 export type Voice = {
   /** El teléfono solo deja hablar si la primera vez fue dentro de un toque. */
   unlock: () => void;
-  say: (text: string) => void;
+  /** Calla lo que estaba diciendo, a menos que se le pida esperar a que termine. */
+  say: (text: string, options?: { wait: boolean }) => void;
   setEnabled: (enabled: boolean) => void;
 };
 
@@ -37,7 +38,7 @@ export const createVoice = (locale: JudgeLocale): Voice => {
       synth()?.getVoices();
       synth()?.speak(new SpeechSynthesisUtterance(''));
     },
-    say: (text) => {
+    say: (text, { wait } = { wait: false }) => {
       const speech = synth();
       const voice = speech && pickVoice(speech.getVoices(), locale);
       if (!enabled || !voice) return;
@@ -46,7 +47,7 @@ export const createVoice = (locale: JudgeLocale): Voice => {
       utterance.lang = voice.lang;
       utterance.rate = 1.15;
       // Vale lo último que pasó: un aviso atrasado confunde a media serie.
-      if (speech.speaking || speech.pending) speech.cancel();
+      if (!wait && (speech.speaking || speech.pending)) speech.cancel();
       speech.speak(utterance);
     },
     setEnabled: (next) => {

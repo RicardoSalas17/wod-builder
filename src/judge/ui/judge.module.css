@@ -12,7 +12,10 @@
   --chalk: #f1f1ef;
   --steel: #a4a7ac;
   --line: rgb(241 241 239 / 0.14);
-  --red: #d92d26;
+  /* Lo que no salió bien. El coach lo cambia por su amarillo. */
+  --wrong: #d92d26;
+  --on-wrong: var(--chalk);
+  --wrong-mark: #ff4a40;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --gutter: clamp(20px, 4vw, 56px);
 
@@ -93,6 +96,9 @@ body:has(.judge) {
   font-weight: 700;
   font-stretch: 80%;
 }
+.brand b {
+  font-weight: inherit;
+}
 .brand span {
   width: 24px;
   height: 24px;
@@ -100,8 +106,25 @@ body:has(.judge) {
   border-radius: 50%;
   background: radial-gradient(circle, var(--floor) 0 3px, #8f9297 3.5px);
 }
+.pages,
 .languages {
   display: flex;
+}
+.pages {
+  gap: clamp(8px, 2vw, 24px);
+  margin: 0 auto 0 clamp(12px, 4vw, 48px);
+}
+.pages a {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0 4px;
+  color: var(--steel);
+  font-weight: 600;
+  font-stretch: 85%;
+}
+.pages a[aria-current] {
+  color: var(--chalk);
 }
 .languages a {
   display: grid;
@@ -117,6 +140,17 @@ body:has(.judge) {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
+}
+
+/* En pantallas angostas la marca se queda en su disco. */
+@media (max-width: 419px) {
+  .brand b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* ---------- Preparar ---------- */
@@ -212,12 +246,13 @@ body:has(.judge) {
 }
 .goals {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 6px;
 }
 .goals legend {
   float: left;
-  margin-right: 8px;
+  margin-right: 4px;
 }
 .goal span {
   display: grid;
@@ -240,7 +275,7 @@ body:has(.judge) {
 }
 .trouble {
   padding: 14px 18px;
-  border-left: 4px solid var(--red);
+  border-left: 4px solid var(--wrong);
   background: var(--rubber);
   text-wrap: pretty;
 }
@@ -257,7 +292,8 @@ body:has(.judge) {
   position: sticky;
   bottom: calc(12px + env(safe-area-inset-bottom));
   z-index: 1;
-  box-shadow: 0 14px 0 14px var(--floor);
+  /* Tapa lo que pasa por debajo, sin alcanzar el botón que sigue. */
+  box-shadow: 0 8px 0 8px var(--floor);
 }
 .main,
 .other {
@@ -381,11 +417,23 @@ body:has(.judge) {
   position: absolute;
   inset: 7px -1px;
   border-radius: 2px;
-  background: #ff4a40;
+  background: var(--wrong-mark);
   rotate: 45deg;
 }
 .marks li[data-fault]::after {
   rotate: -45deg;
+}
+/* Sin tachar: un círculo por llenar. */
+.marks[data-open] li[data-fault] {
+  border: 4px solid var(--wrong-mark);
+}
+.marks[data-open] li[data-fault]::before,
+.marks[data-open] li[data-fault]::after {
+  display: none;
+}
+.marks li[data-unseen] {
+  background: var(--line);
+  scale: 0.5;
 }
 
 /* ---------- Cómo decide ---------- */
@@ -559,11 +607,12 @@ body:has(.judge) {
   padding: 0 var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
 }
 .score .lamp[data-call='rep'] {
-  background: var(--chalk);
-  color: var(--floor);
+  --lit: var(--chalk);
+  --on-lit: var(--floor);
 }
 .score .lamp[data-call='fault'] {
-  background: var(--red);
+  --lit: var(--wrong);
+  --on-lit: var(--on-wrong);
 }
 .score .marks {
   padding: 6px;
@@ -620,7 +669,7 @@ body:has(.judge) {
   background: var(--rubber);
 }
 .photos li[data-fault] img {
-  outline: 3px solid var(--red);
+  outline: 3px solid var(--wrong);
   outline-offset: -3px;
 }
 .photos p {
@@ -655,6 +704,7 @@ body:has(.judge) {
 }
 
 @media (hover: hover) {
+  .pages a:hover,
   .languages a:hover,
   .note a:hover,
   .play:hover {
@@ -761,8 +811,10 @@ body:has(.judge) {
   animation: lamp-off 1.3s linear both;
 }
 @keyframes lamp-off {
+  0%,
   70% {
-    color: inherit;
+    background: var(--lit);
+    color: var(--on-lit);
   }
   100% {
     background: #17181a;

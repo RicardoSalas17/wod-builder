@@ -24,13 +24,13 @@ export type JudgeCopy = {
   metaDescription: string;
   skip: string;
   language: string;
+  pagesLabel: string;
+  pages: Record<'/coach' | '/judge', string>;
   title: string;
   lead: string;
   movementLabel: string;
   movements: Record<MovementId, MovementCopy>;
   goal: string;
-  goalMore: string;
-  goalLess: string;
   camera: string;
   video: string;
   privacy: string;
@@ -77,6 +77,8 @@ const es: JudgeCopy = {
     'Tu cámara cuenta las repeticiones que valen y canta las que no. Todo pasa en tu navegador.',
   skip: 'Saltar al contenido',
   language: 'Idioma',
+  pagesLabel: 'Secciones',
+  pages: { '/coach': 'Coach', '/judge': 'Juez' },
   title: '¿Cuenta o no cuenta?',
   lead: 'Tu cámara es el juez: cuenta las repeticiones que valen y canta «no rep» en las que no.',
   movementLabel: 'Movimiento',
@@ -122,8 +124,6 @@ const es: JudgeCopy = {
     },
   },
   goal: 'Repeticiones',
-  goalMore: 'Más repeticiones',
-  goalLess: 'Menos repeticiones',
   camera: 'Usar mi cámara',
   video: 'Abrir un video',
   privacy:
@@ -200,6 +200,8 @@ const en: JudgeCopy = {
     'Your camera counts the reps that meet the standard and calls the ones that don’t. It all runs in your browser.',
   skip: 'Skip to content',
   language: 'Language',
+  pagesLabel: 'Sections',
+  pages: { '/coach': 'Coach', '/judge': 'Judge' },
   title: 'Good rep or no rep?',
   lead: 'Your camera is the judge: it counts the reps that meet the standard and calls “no rep” on the ones that don’t.',
   movementLabel: 'Movement',
@@ -246,8 +248,6 @@ const en: JudgeCopy = {
     },
   },
   goal: 'Reps',
-  goalMore: 'More reps',
-  goalLess: 'Fewer reps',
   camera: 'Use my camera',
   video: 'Open a video',
   privacy:

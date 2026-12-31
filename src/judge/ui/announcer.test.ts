@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
 import { JUDGE_COPY } from '../copy';
-import type { Call, Fault } from '../rules/judge';
-import { FIRST_VIEW, type View } from '../session';
+import { type Call, type Fault, startJudging } from '../rules/judge';
+import type { View } from '../session';
 import { announcementOf } from './announcer';
 
 const call = (fault: Fault | null): Call => ({ atMs: 0, fault, farthest: 0 });
 
-const hear = (before: Partial<View>, after: Partial<View>) =>
+type Seen = Partial<Omit<View, 'state'>> & { calls?: Call[] };
+
+const viewOf = ({ calls = [], ...view }: Seen): View => ({
+  cue: 'start',
+  slow: false,
+  done: false,
+  ...view,
+  state: { ...startJudging(), calls },
+});
+
+const hear = (before: Seen, after: Seen) =>
   announcementOf(
-    { ...FIRST_VIEW, ...before },
-    { ...FIRST_VIEW, ...before, ...after },
+    viewOf(before),
+    viewOf({ ...before, ...after }),
     JUDGE_COPY.es,
     'squat',
   );

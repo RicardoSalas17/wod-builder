@@ -1,24 +1,34 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { RECORDINGS } from './recordings';
 import { poseOf, type Recording, timeOf } from './recordings/recording';
+import { coachOf } from './coach/coach';
+import type { Judging } from './rules/judge';
 import { MOVEMENTS } from './rules/movements';
-import { FIRST_VIEW, runSession, type View } from './session';
+import { judgeOf, type Role } from './rules/role';
+import { type Album, firstView, runSession, type View } from './session';
 import type { Source } from './vision/source';
 
-// El álbum dibuja en un canvas, y aquí no hay navegador.
-vi.mock('./ui/album', () => ({
-  createAlbum: () => ({
-    photos: [],
-    keep: (frame: ImageBitmap) => frame.close(),
-    close: () => undefined,
-  }),
-}));
+/** El álbum de verdad dibuja en un canvas, y aquí no hay navegador. */
+const album: Album = {
+  keep: (frame) => frame.close(),
+  close: () => undefined,
+};
 
-/** Pasa una grabación como si fuera la cámara. `skip` simula un equipo lento. */
-const play = async (recording: Recording, goal = 50, skip = 1) => {
+type PlayOptions<S extends Judging> = {
+  role: Role<S>;
+  goal?: number;
+  /** Uno de cada tantos cuadros, como en un equipo lento. */
+  skip?: number;
+};
+
+/** Pasa una grabación como si fuera la cámara. */
+const playAs = async <S extends Judging>(
+  recording: Recording,
+  { role, goal = 50, skip = 1 }: PlayOptions<S>,
+) => {
   const frames = recording.frames.filter((_, index) => index % skip === 0);
-  const views: View[] = [];
+  const views: View<S>[] = [];
   let index = -1;
   let open = 0;
   let closed = false;
@@ -39,8 +49,10 @@ const play = async (recording: Recording, goal = 50, skip = 1) => {
     },
   };
 
-  const outcome = await runSession({
+  const ending = await runSession({
     movement: MOVEMENTS[recording.movement],
+    role,
+    album,
     goal,
     source,
     reader: {
@@ -54,31 +66,37 @@ const play = async (recording: Recording, goal = 50, skip = 1) => {
     paint: () => undefined,
     onView: (view) => views.push(view),
   });
-  return { outcome, views, open };
+  return { ending, views, open };
 };
 
-const calls = (view: Pick<View, 'calls'>): string[] =>
-  view.calls.map(({ fault }) => fault ?? 'rep');
+const play = (recording: Recording, goal?: number, skip?: number) => {
+  const role = judgeOf(MOVEMENTS[recording.movement]);
+  return playAs(recording, { role, goal, skip });
+};
+
+const calls = ({ state }: { state: Judging }): string[] =>
+  state.calls.map(({ fault }) => fault ?? 'rep');
 
 describe('una serie completa', () => {
   it('termina con las decisiones de la grabación y suelta cada cuadro', async () => {
     const recording = await RECORDINGS.squats();
-    const { outcome, open } = await play(recording);
-    expect(calls(outcome)).toEqual(recording.expected);
-    expect(outcome.seconds).toBeGreaterThan(20);
+    const { ending, open } = await play(recording);
+    expect(calls(ending)).toEqual(recording.expected);
+    expect(ending.seconds).toBeGreaterThan(20);
     expect(open).toBe(0);
   });
 
   it('avisa que está listo una sola vez, no entre repeticiones', async () => {
     const { views } = await play(await RECORDINGS.seatedPress());
-    const cues = [FIRST_VIEW, ...views].map(({ cue }) => cue);
+    const first = firstView(judgeOf(MOVEMENTS.press));
+    const cues = [first, ...views].map(({ cue }) => cue);
     const changes = cues.filter((cue, index) => cue !== cues[index - 1]);
     expect(changes).toEqual(['start', 'ready', 'moving']);
   });
 
   it('al llegar a la meta deja de juzgar', async () => {
-    const { outcome, views } = await play(await RECORDINGS.squats(), 2);
-    expect(calls(outcome)).toEqual(['rep', 'rep']);
+    const { ending, views } = await play(await RECORDINGS.squats(), 2);
+    expect(calls(ending)).toEqual(['rep', 'rep']);
     expect(views.at(-1)?.done).toBe(true);
   });
 
@@ -101,9 +119,29 @@ describe('una serie completa', () => {
 
   it('los puntos que se descargan se vuelven a juzgar igual', async () => {
     const recording = await RECORDINGS.halfSquats();
-    const { outcome } = await play(recording);
-    const saved = JSON.parse(outcome.toJson()) as Recording;
+    const { ending } = await play(recording);
+    const saved = JSON.parse(ending.toJson()) as Recording;
     expect(saved.expected).toEqual(recording.expected);
-    expect(calls((await play(saved)).outcome)).toEqual(recording.expected);
+    expect(calls((await play(saved)).ending)).toEqual(recording.expected);
+  });
+
+  it('con el coach cuentan todas, también las que hay que corregir', async () => {
+    const recording = await RECORDINGS.halfSquats();
+    const { ending, views } = await playAs(recording, {
+      role: coachOf(MOVEMENTS.squat),
+      goal: 2,
+    });
+    expect(calls(ending)).toEqual(['short', 'short']);
+    expect(ending.state.reviews).toHaveLength(2);
+    expect(views.at(-1)?.done).toBe(true);
+  });
+
+  it('una repetición a medias se revisa al terminar la serie', async () => {
+    const recording = await RECORDINGS.seatedPress();
+    const { ending } = await playAs(recording, {
+      role: coachOf(MOVEMENTS.press),
+    });
+    // La grabación se corta con los brazos arriba.
+    expect(ending.state.reviews).toHaveLength(recording.expected.length);
   });
 });

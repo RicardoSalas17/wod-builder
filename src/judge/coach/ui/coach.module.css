@@ -1,0 +1,211 @@
+/*
+  Lo que el coach agrega a la hoja del juez. En vez de la luz roja usa el amarillo de la
+  cinta del piso: aquí nadie pierde una repetición, solo se señala dónde poner atención.
+*/
+.coach {
+  --wrong: #ffc83d;
+  --on-wrong: #0b0b0c;
+  --wrong-mark: #ffc83d;
+}
+
+/* ---------- En vivo ---------- */
+.board {
+  z-index: 1;
+  display: grid;
+  align-self: end;
+  /* Lo de abajo se lee igual sobre un video claro que sobre uno oscuro. */
+  background: linear-gradient(transparent, rgb(11 11 12 / 0.82) 45%);
+}
+.advice {
+  align-self: end;
+  padding: 64px var(--gutter) 12px;
+  font-size: clamp(3rem, 15vmin, 8.5rem);
+  font-weight: 700;
+  font-stretch: 58%;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+.advice span {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--chalk);
+  font-size: clamp(1.125rem, 3.4vmin, 1.75rem);
+  font-stretch: 85%;
+  line-height: 1.2;
+}
+.advice[data-fixing] {
+  color: var(--wrong);
+}
+
+/* ---------- Resultado ---------- */
+.verdict {
+  font-size: clamp(3rem, 2rem + 5.2vw, 6.5rem);
+  font-weight: 700;
+  font-stretch: 58%;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.progress {
+  max-width: 34em;
+  margin-top: 12px;
+  color: var(--steel);
+}
+.layout {
+  display: grid;
+  gap: 40px;
+  margin-top: 32px;
+}
+.frames {
+  display: flex;
+  gap: 14px;
+}
+.frames figure {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 320px;
+}
+.photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: var(--rubber);
+}
+.photo[data-wrong] {
+  outline: 3px solid var(--wrong);
+  outline-offset: -3px;
+}
+.frames figcaption {
+  margin-top: 8px;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.frames strong {
+  display: block;
+  color: var(--chalk);
+  font-size: 1.125rem;
+  font-stretch: 85%;
+}
+.reps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.reps button {
+  min-width: 44px;
+  height: 44px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: rgb(241 241 239 / 0.12);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.reps button[data-wrong] {
+  border-color: var(--wrong);
+  background: none;
+}
+.reps button[aria-pressed='true'] {
+  background: var(--chalk);
+  color: var(--floor);
+}
+.sheet {
+  display: grid;
+  gap: 40px;
+}
+.sheet h2 {
+  margin-bottom: 14px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1.15;
+}
+.sheet h3 {
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+.sheet p {
+  max-width: 34em;
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+.points > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.points > li > ol {
+  grid-row: 2;
+}
+.points strong {
+  grid-row: span 2;
+  font-size: 1.25rem;
+  font-stretch: 85%;
+  font-variant-numeric: tabular-nums;
+}
+.points + p {
+  margin-top: 14px;
+}
+
+@media (hover: hover) {
+  .reps button:not([aria-pressed='true']):hover {
+    background: rgb(241 241 239 / 0.24);
+  }
+}
+/* En celular, otra serie queda siempre a la mano, aunque falte leer el resto. */
+@media (max-width: 999px) and (min-height: 560px) {
+  .layout > div:last-child {
+    display: contents;
+  }
+  .layout > div:last-child > :first-child {
+    position: sticky;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 1;
+    margin-bottom: -32px;
+    box-shadow: 0 14px 0 14px var(--floor);
+  }
+}
+@media (min-width: 1000px) {
+  .layout {
+    grid-template:
+      'photos sheet' auto
+      'actions sheet' 1fr / minmax(0, 640px) minmax(0, 1fr);
+    gap: 32px clamp(40px, 6vw, 96px);
+  }
+  .compare {
+    grid-area: photos;
+  }
+  .sheet {
+    grid-area: sheet;
+  }
+  .layout > div:last-child {
+    grid-area: actions;
+    align-content: start;
+  }
+}
+@media (orientation: landscape) {
+  .board {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+  }
+  .advice {
+    order: 1;
+    padding: 0 var(--gutter) calc(var(--gutter) + 24px) 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .advice {
+    animation: arrive 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}

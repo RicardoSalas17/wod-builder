@@ -6,37 +6,27 @@ import { fill } from '@/components/clock/copy';
 import { formatClock } from '@/domain/clock';
 
 import type { JudgeCopy } from '../copy';
-import { countValid } from '../rules/judge';
-import type { Outcome } from '../session';
+import { type Call, countValid } from '../rules/judge';
+import type { Movement } from '../rules/movement';
 import styles from './judge.module.css';
+import { saveJoints } from './save-joints';
+
+export type Outcome = {
+  movement: Movement;
+  calls: readonly Call[];
+  photos: readonly string[];
+  seconds: number;
+  toJson: () => string;
+};
 
 type ResultProps = {
   copy: JudgeCopy;
   outcome: Outcome;
-  /** Repetir la misma fuente: otra serie con la cámara u otro video. */
-  againLabel: string;
-  onAgain: () => void;
+  again: { label: string; onClick: () => void };
   onBack: () => void;
 };
 
-const saveJoints = ({ movement, toJson }: Outcome): void => {
-  const url = URL.createObjectURL(
-    new Blob([toJson()], { type: 'application/json' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${movement.id}-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
-export const Result = ({
-  copy,
-  outcome,
-  againLabel,
-  onAgain,
-  onBack,
-}: ResultProps) => {
+export const Result = ({ copy, outcome, again, onBack }: ResultProps) => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   // El foco pasa al resultado para que un lector de pantalla lo anuncie.
   useEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
@@ -81,8 +71,8 @@ export const Result = ({
       </ol>
 
       <div className={styles.actions}>
-        <button type="button" className={styles.main} onClick={onAgain}>
-          {againLabel}
+        <button type="button" className={styles.main} onClick={again.onClick}>
+          {again.label}
         </button>
         <button type="button" className={styles.other} onClick={onBack}>
           {texts.back}
@@ -92,7 +82,10 @@ export const Result = ({
       {seen ? (
         <p className={styles.mistake}>
           {texts.mistake}
-          <button type="button" onClick={() => saveJoints(outcome)}>
+          <button
+            type="button"
+            onClick={() => saveJoints(movement.id, outcome.toJson())}
+          >
             {texts.download}
           </button>
         </p>

@@ -1,0 +1,108 @@
+.invite {
+  display: grid;
+  gap: 12px;
+}
+.dial {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  padding: 8px 24px;
+  border: 2px solid var(--wrong);
+  border-radius: 16px;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-align: left;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.dial strong {
+  display: block;
+  font-size: 1.25rem;
+  font-stretch: 78%;
+}
+.dial svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--wrong);
+}
+
+/* Arriba y fija: mientras el micrófono esté abierto, siempre se ve cómo cerrarlo. */
+.call {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 720px;
+  min-height: 68px;
+  margin: 0 var(--gutter) 16px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 34px;
+  background: var(--rubber);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+/* Si no cabe, se pierde el principio: lo que importa es lo que está diciendo ahora. */
+.caption {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  overflow: hidden;
+  max-height: 3.9em;
+  padding: 0 8px 0 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.caption[data-who='person'] {
+  color: var(--steel);
+  font-weight: 400;
+}
+/* Vacía mientras escucha, llena cuando habla. */
+.lamp {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--wrong);
+  border-radius: 50%;
+}
+.lamp::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--wrong);
+  scale: 0;
+  transition: scale 0.12s linear;
+}
+.lamp[data-phase='talking']::before {
+  scale: 1;
+}
+
+@media (hover: hover) {
+  .dial:hover {
+    background: var(--wrong);
+    color: var(--on-wrong);
+  }
+  .dial:hover svg {
+    color: inherit;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Con la voz baja la luz casi se apaga: a ese nivel ya se nota que respira. */
+  .lamp[data-phase='talking']::before {
+    scale: clamp(0.35, 0.35 + var(--level, 0) * 2.5, 1);
+  }
+  .lamp[data-phase='calling'] {
+    animation: ring 1.4s ease-in-out infinite;
+  }
+}
+@keyframes ring {
+  50% {
+    opacity: 0.35;
+    scale: 0.8;
+  }
+}

@@ -1,11 +1,21 @@
-import type { Call } from '../rules/judge';
 import styles from './judge.module.css';
 
-/** Las decisiones en fila. La falta lleva una cruz: no depende solo del color. */
-export const Marks = ({ calls }: { calls: readonly Call[] }) => (
-  <ol className={styles.marks} aria-hidden="true">
-    {calls.map(({ fault }, index) => (
-      <li key={index} data-fault={fault !== null || undefined} />
+type MarksProps = {
+  /** null: esa no se alcanzó a medir. */
+  marks: readonly (boolean | null)[];
+  /** El juez tacha lo que no vale; el coach deja abierto lo que falta por corregir. */
+  open?: boolean;
+};
+
+/** Las repeticiones en fila. La forma cambia junto con el color: no depende solo de él. */
+export const Marks = ({ marks, open }: MarksProps) => (
+  <ol className={styles.marks} data-open={open || undefined} aria-hidden="true">
+    {marks.map((good, index) => (
+      <li
+        key={index}
+        data-fault={good === false || undefined}
+        data-unseen={good === null || undefined}
+      />
     ))}
   </ol>
 );

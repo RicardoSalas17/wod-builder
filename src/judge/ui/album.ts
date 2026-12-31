@@ -1,6 +1,7 @@
-import type { Call, Judging } from '../rules/judge';
+import type { Call } from '../rules/judge';
 import type { Movement } from '../rules/movement';
 import { canSee, type Pose } from '../rules/pose';
+import type { Album } from '../session';
 import { drawScene } from './figure';
 
 /*
@@ -8,27 +9,21 @@ import { drawScene } from './figure';
   inicio cuando la falta fue no volver. Se quedan en la memoria de la página.
 */
 
-type Shot = { frame: ImageBitmap; pose: Pose };
+export type Shot = { frame: ImageBitmap; pose: Pose };
 
-export type Album = {
-  /** Recibe cada cuadro y se queda con él si hace falta: quien lo da ya no lo toca. */
-  keep: (
-    frame: ImageBitmap,
-    pose: Pose | null,
-    before: Judging,
-    after: Judging,
-  ) => void;
+export type JudgeAlbum = Album & {
   /** Una foto por decisión, en el mismo orden. */
   photos: readonly string[];
-  close: () => void;
 };
 
-const PHOTO = { width: 480, height: 600 };
+export const PHOTO = { width: 480, height: 600 };
 /** Aire alrededor del cuerpo. */
 const MARGIN = 1.5;
 
 /** El recorte más grande que quepa en la imagen, con la persona al centro. */
-const cropAround = (pose: Pose): { x: number; y: number; height: number } => {
+export const cropAround = (
+  pose: Pose,
+): { x: number; y: number; height: number } => {
   const seen = pose.image.filter((_, joint) => canSee(pose, [joint]));
   const xs = seen.map(({ x }) => x);
   const ys = seen.map(({ y }) => y);
@@ -72,7 +67,7 @@ const develop = (
 export const createAlbum = (
   movement: Movement,
   isMirrored: () => boolean,
-): Album => {
+): JudgeAlbum => {
   let farthest: Shot | null = null;
   let nearest: Shot | null = null;
   const photos: string[] = [];

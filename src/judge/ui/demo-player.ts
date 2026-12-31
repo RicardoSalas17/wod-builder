@@ -1,6 +1,7 @@
-import { type Call, startJudging, watch } from '../rules/judge';
+import type { Judging } from '../rules/judge';
 import { MOVEMENTS, type MovementId } from '../rules/movements';
 import type { Point, Pose } from '../rules/pose';
+import type { Role } from '../rules/role';
 import { loadTakes, type Moment, type Take } from './demo-takes';
 import { CHALK, drawBody, drawStandard, FLOOR, scaleOf } from './figure';
 
@@ -75,14 +76,13 @@ const drawLamp = (
   /** Hasta dónde puede llegar el resplandor sin cortarse en la orilla. */
   reach: number,
   light: number,
-  valid: boolean,
+  color: string,
 ): void => {
   const disc = (size: number): void => {
     brush.beginPath();
     brush.arc(x, y, size, 0, Math.PI * 2);
   };
   if (light > 0) {
-    const color = valid ? '241 241 239' : '217 45 38';
     const halo = brush.createRadialGradient(x, y, radius * 0.9, x, y, reach);
     halo.addColorStop(0, `rgb(${color} / ${0.45 * light})`);
     halo.addColorStop(0.55, `rgb(${color} / ${0.12 * light})`);
@@ -108,7 +108,7 @@ const drawLamp = (
 
   brush.save();
   brush.globalAlpha *= light;
-  brush.fillStyle = valid ? CHALK : '#d92d26';
+  brush.fillStyle = `rgb(${color})`;
   disc(radius);
   brush.fill();
   brush.restore();
@@ -123,14 +123,33 @@ const drawLamp = (
   brush.stroke();
 };
 
+/** Una luz del juez y con qué color se ve la persona enfrente. */
+export type Light = {
+  /** Rojo, verde y azul de 0 a 255, separados por espacios. */
+  color: string;
+  ink: string;
+};
+
+/** Contra la luz blanca, la tiza se vuelve silueta. */
+const GOOD: Light = { color: '241 241 239', ink: FLOOR };
+
+export type DemoOptions<S extends Judging> = {
+  movementId: MovementId;
+  role: Role<S>;
+  /** La luz de una repetición que no salió bien. */
+  wrong: Light;
+  /** Las tomas que se ven, en el orden en que se cuentan. */
+  arrange?: (takes: Take[]) => Take[];
+  onState: (state: S) => void;
+};
+
 /**
  * Una persona grabada frente a la luz del juez. No es una animación: cada cuadro pasa
  * por las mismas reglas que la cámara, y ellas deciden cuándo se enciende la luz.
  */
-export const createDemoPlayer = (
+export const createDemoPlayer = <S extends Judging>(
   canvas: HTMLCanvasElement,
-  movementId: MovementId,
-  onCalls: (calls: readonly Call[]) => void,
+  { movementId, role, wrong, arrange, onState }: DemoOptions<S>,
 ): DemoPlayer => {
   const movement = MOVEMENTS[movementId];
   const brush = canvas.getContext('2d');
@@ -141,7 +160,7 @@ export const createDemoPlayer = (
   let momentIndex = 0;
   let playMs = 0;
   let judgedMs = 0;
-  let judging = startJudging();
+  let state = role.start;
   /** Milisegundos desde la última decisión. */
   let sinceCall = Infinity;
 
@@ -162,12 +181,12 @@ export const createDemoPlayer = (
     ) {
       const { pose, judgeMs } = take.moments[momentIndex];
       const atMs = judgedMs + judgeMs;
-      const next = watch(movement, judging, movement.look(pose), atMs);
-      if (next.calls !== judging.calls) {
+      const next = role.see(state, movement.look(pose), pose, atMs);
+      if (role.marks(next).length > role.marks(state).length) {
         sinceCall = 0;
-        onCalls(next.calls);
+        onState(next);
       }
-      judging = next;
+      state = next;
       momentIndex += 1;
     }
 
@@ -179,9 +198,9 @@ export const createDemoPlayer = (
     momentIndex = 0;
     playMs = 0;
     if (isLast) {
-      judging = startJudging();
+      state = role.start;
       sinceCall = Infinity;
-      onCalls([]);
+      onState(state);
     }
   };
 
@@ -191,9 +210,12 @@ export const createDemoPlayer = (
     // Al cambiar de página todavía llega un aviso de tamaño, ya con cero.
     if (width === 0 || height === 0) return;
     const density = Math.min(window.devicePixelRatio, 2);
-    if (canvas.width !== Math.round(width * density)) {
-      canvas.width = Math.round(width * density);
-      canvas.height = Math.round(height * density);
+    const size = {
+      width: Math.round(width * density),
+      height: Math.round(height * density),
+    };
+    if (canvas.width !== size.width || canvas.height !== size.height) {
+      Object.assign(canvas, size);
     }
     brush.setTransform(density, 0, 0, density, 0, 0);
     brush.clearRect(0, 0, width, height);
@@ -203,9 +225,9 @@ export const createDemoPlayer = (
     const radius = Math.min(height * 0.43, column * 0.36);
     const lamp = { x: column - radius, y: height / 2, radius };
     const reach = Math.min(width - lamp.x, height / 2);
-    const valid = judging.calls.at(-1)?.fault === null;
+    const lit = role.marks(state).at(-1) ? GOOD : wrong;
     const light = Math.min(1, Math.max(0, 1 - (sinceCall - LIT_MS) / FADE_MS));
-    drawLamp(brush, lamp, reach, light, valid);
+    drawLamp(brush, lamp, reach, light, lit.color);
 
     const take = takes[takeIndex];
     if (!take) return;
@@ -236,13 +258,12 @@ export const createDemoPlayer = (
     // Quieto, el primer cuadro se ve completo.
     brush.globalAlpha = playing ? Math.min(1, Math.max(0, fade)) : 1;
     person(CHALK);
-    if (valid && light > 0.5) {
-      // Contra la luz blanca, la tiza se vuelve silueta.
+    if (lit.ink !== CHALK && light > 0.5) {
       brush.globalAlpha = 1;
       brush.beginPath();
       brush.arc(lamp.x, lamp.y, lamp.radius, 0, Math.PI * 2);
       brush.clip();
-      person(FLOOR);
+      person(lit.ink);
     }
     brush.restore();
   };
@@ -272,9 +293,9 @@ export const createDemoPlayer = (
   loadTakes(movementId)
     .then((loaded) => {
       if (closed) return;
-      takes = loaded;
-      boxes = loaded.map(boundsOf);
-      onCalls([]);
+      takes = arrange ? arrange(loaded) : loaded;
+      boxes = takes.map(boundsOf);
+      onState(state);
       wake();
     })
     // Sin el ejemplo la página sirve igual.

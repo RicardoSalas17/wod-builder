@@ -22,7 +22,7 @@ export const RED = '#ff4a40';
 /** `open`: todavía no cumple. `met`: ya cumplió. Una falta marca dónde estuvo. */
 export type Verdict = 'open' | 'met' | Fault;
 
-type Brush = CanvasRenderingContext2D;
+export type Brush = CanvasRenderingContext2D;
 
 const EARS = [7, 8] as const;
 const TOES: Record<Side, number> = { left: 31, right: 32 };
@@ -118,11 +118,12 @@ export const drawStandard = (
   movement: MovementId,
   verdict: Verdict,
   color: string,
+  wrong: string = RED,
 ): void => {
   const { image } = pose;
   const meter = scaleOf(pose);
   const failed = verdict === 'short' || verdict === 'unfinished';
-  const ink = failed ? RED : color;
+  const ink = failed ? wrong : color;
 
   const joint = ({ x, y }: Point): void => {
     brush.beginPath();
@@ -154,7 +155,7 @@ export const drawStandard = (
       brush.beginPath();
       brush.moveTo(image[hip].x, image[hip].y);
       brush.lineTo(image[hip].x, image[knee].y);
-      brush.strokeStyle = RED;
+      brush.strokeStyle = wrong;
       brush.lineWidth = 0.03 * meter;
       brush.stroke();
     }
@@ -169,7 +170,19 @@ export const drawStandard = (
   brush.restore();
 };
 
-/** El cuadro que vio el juez, oscurecido para que resalte lo que tomó en cuenta. */
+/** El cuadro que se juzgó, oscurecido para que resalte el cuerpo. */
+export const drawPerson = (
+  brush: Brush,
+  frame: CanvasImageSource,
+  pose: Pose,
+): void => {
+  brush.drawImage(frame, 0, 0);
+  brush.fillStyle = 'rgb(11 11 12 / 0.3)';
+  brush.fillRect(0, 0, pose.width, pose.height);
+  drawBody(brush, pose, CHALK, 'rgb(11 11 12 / 0.4)');
+};
+
+/** Lo que vio el juez en un cuadro y lo que tomó en cuenta. */
 export const drawScene = (
   brush: Brush,
   frame: ImageBitmap,
@@ -177,10 +190,10 @@ export const drawScene = (
   movement: MovementId,
   verdict: Verdict,
 ): void => {
-  brush.drawImage(frame, 0, 0);
-  if (!pose) return;
-  brush.fillStyle = 'rgb(11 11 12 / 0.3)';
-  brush.fillRect(0, 0, frame.width, frame.height);
-  drawBody(brush, pose, CHALK, 'rgb(11 11 12 / 0.4)');
+  if (!pose) {
+    brush.drawImage(frame, 0, 0);
+    return;
+  }
+  drawPerson(brush, frame, pose);
   drawStandard(brush, pose, movement, verdict, CHALK);
 };

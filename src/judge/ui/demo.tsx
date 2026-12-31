@@ -3,6 +3,7 @@
 import { Pause, Play } from 'lucide-react';
 import {
   Fragment,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
@@ -10,12 +11,12 @@ import {
 } from 'react';
 
 import type { JudgeCopy } from '../copy';
-import { type Call, countValid } from '../rules/judge';
-import type { MovementId } from '../rules/movements';
-import { createDemoPlayer, type DemoPlayer } from './demo-player';
-import { CREDITS } from './demo-takes';
+import type { Judging } from '../rules/judge';
+import { type Movement, MOVEMENTS, type MovementId } from '../rules/movements';
+import type { Role } from '../rules/role';
+import { createDemoPlayer, type DemoPlayer, type Light } from './demo-player';
+import { CREDITS, type Take } from './demo-takes';
 import styles from './judge.module.css';
-import { Marks } from './marks';
 
 const CALM = '(prefers-reduced-motion: reduce)';
 
@@ -25,12 +26,28 @@ const watchCalm = (listener: () => void): (() => void) => {
   return () => query.removeEventListener('change', listener);
 };
 
-type DemoProps = { copy: JudgeCopy; movement: MovementId };
+type DemoProps<S extends Judging> = {
+  copy: JudgeCopy;
+  movement: MovementId;
+  roleOf: (movement: Movement) => Role<S>;
+  wrong: Light;
+  arrange?: (takes: Take[]) => Take[];
+  /** Lo que se cuenta a un lado de la persona. */
+  children: (state: S) => ReactNode;
+};
 
-export const Demo = ({ copy, movement }: DemoProps) => {
+/** `roleOf`, `wrong` y `arrange` se declaran fuera del componente: si cambian, vuelve a empezar. */
+export const Demo = <S extends Judging>({
+  copy,
+  movement,
+  roleOf,
+  wrong,
+  arrange,
+  children,
+}: DemoProps<S>) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<DemoPlayer | null>(null);
-  const [calls, setCalls] = useState<readonly Call[]>([]);
+  const [state, setState] = useState(() => roleOf(MOVEMENTS[movement]).start);
   const [choice, setChoice] = useState<boolean | null>(null);
   const calm = useSyncExternalStore(
     watchCalm,
@@ -42,13 +59,18 @@ export const Demo = ({ copy, movement }: DemoProps) => {
 
   useEffect(() => {
     if (!canvasRef.current) return;
-    const player = createDemoPlayer(canvasRef.current, movement, setCalls);
+    const player = createDemoPlayer(canvasRef.current, {
+      movementId: movement,
+      role: roleOf(MOVEMENTS[movement]),
+      wrong,
+      arrange,
+      onState: setState,
+    });
     playerRef.current = player;
     return player.close;
-  }, [movement]);
+  }, [movement, roleOf, wrong, arrange]);
   useEffect(() => playerRef.current?.setPlaying(playing), [playing, movement]);
 
-  const last = calls.at(-1);
   const label = playing ? copy.demo.pause : copy.demo.play;
 
   return (
@@ -56,16 +78,7 @@ export const Demo = ({ copy, movement }: DemoProps) => {
       <div className={styles.stage}>
         <canvas ref={canvasRef} className={styles.figure} aria-hidden="true" />
         <div className={styles.tally} aria-hidden="true">
-          <span className={styles.tallyCount}>{countValid({ calls })}</span>
-          <Marks calls={calls} />
-          <p className={styles.tallyFault}>
-            {last?.fault ? (
-              <>
-                <strong>{copy.noRep}</strong>
-                {copy.movements[movement].faults[last.fault]}
-              </>
-            ) : null}
-          </p>
+          {children(state)}
         </div>
         <button
           type="button"

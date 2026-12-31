@@ -1,22 +1,25 @@
 'use client';
 
 import { Camera, Film } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { MOVEMENT_IDS, type MovementId } from '../rules/movements';
 import type { JudgeCopy } from '../copy';
-import { Demo } from './demo';
 import styles from './judge.module.css';
 import type { Trouble } from './trouble';
+import type { Flow } from './use-flow';
 
 type SetupProps = {
   copy: JudgeCopy;
-  movement: MovementId;
-  goal: number;
+  flow: Pick<
+    Flow<unknown>,
+    'movement' | 'setMovement' | 'goal' | 'setGoal' | 'startCamera'
+  >;
   trouble: Trouble | null;
-  onMovement: (movement: MovementId) => void;
-  onGoal: (goal: number) => void;
-  onCamera: () => void;
   onVideo: () => void;
+  demo: ReactNode;
+  /** Otra forma de empezar que solo tiene esa página. */
+  children?: ReactNode;
 };
 
 const GOALS = [3, 5, 10, 20];
@@ -35,15 +38,15 @@ const POSTURES: Record<MovementId, { head: [number, number]; body: string }> = {
 
 export const Setup = ({
   copy,
-  movement,
-  goal,
+  flow: { movement, setMovement, goal, setGoal, startCamera },
   trouble,
-  onMovement,
-  onGoal,
-  onCamera,
   onVideo,
+  demo,
+  children,
 }: SetupProps) => {
   const chosen = copy.movements[movement];
+  // Al coach se le puede pedir cualquier número en voz alta.
+  const goals = [...new Set([...GOALS, goal])].sort((a, b) => a - b);
 
   return (
     <div className={styles.setup}>
@@ -52,7 +55,7 @@ export const Setup = ({
         <p className={styles.lead}>{copy.lead}</p>
       </div>
 
-      <Demo copy={copy} movement={movement} />
+      {demo}
 
       <div className={styles.form}>
         <fieldset className={styles.movements} aria-describedby="judge-how">
@@ -64,7 +67,7 @@ export const Setup = ({
                 name="judge-movement"
                 value={id}
                 checked={id === movement}
-                onChange={() => onMovement(id)}
+                onChange={() => setMovement(id)}
                 className="sr-only"
               />
               <span>
@@ -91,14 +94,14 @@ export const Setup = ({
 
         <fieldset className={styles.goals}>
           <legend>{copy.goal}</legend>
-          {GOALS.map((option) => (
+          {goals.map((option) => (
             <label key={option} className={styles.goal}>
               <input
                 type="radio"
                 name="judge-goal"
                 value={option}
                 checked={option === goal}
-                onChange={() => onGoal(option)}
+                onChange={() => setGoal(option)}
                 className="sr-only"
               />
               <span>{option}</span>
@@ -113,7 +116,7 @@ export const Setup = ({
         ) : null}
 
         <div className={styles.actions}>
-          <button type="button" className={styles.main} onClick={onCamera}>
+          <button type="button" className={styles.main} onClick={startCamera}>
             <Camera aria-hidden="true" />
             {copy.camera}
           </button>
@@ -122,6 +125,7 @@ export const Setup = ({
             {copy.video}
           </button>
         </div>
+        {children}
         <p className={styles.note}>{copy.privacy}</p>
       </div>
     </div>

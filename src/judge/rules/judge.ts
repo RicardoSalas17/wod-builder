@@ -34,7 +34,7 @@ export type Judging = {
   farthest: number;
   /** De regreso, lo más cerca que ha estado del inicio. */
   nearest: number;
-  /** Desde cuándo parece que ya regresó, sin darlo todavía por hecho. */
+  /** Desde cuándo parece que cambió de sentido, sin darlo todavía por hecho. */
   turnedSince: number | null;
   reached: boolean;
   fits: boolean;
@@ -49,7 +49,7 @@ const STEADY_MS = 300;
 /** Más tiempo que esto sin verlo ya no es un parpadeo del modelo. */
 const LOST_MS = 500;
 
-/** Un cuadro con la rodilla mal puesta no es regresar: tiene que durar esto. */
+/** Un cuadro con la rodilla mal puesta no es cambiar de sentido: tiene que durar esto. */
 const TURN_MS = 150;
 
 export const startJudging = (): Judging => ({
@@ -64,6 +64,22 @@ export const startJudging = (): Judging => ({
   steadySince: null,
   seenAt: null,
 });
+
+/**
+ * Desde cuándo va en el otro sentido, y si ya duró lo suficiente para creerlo. Pudo
+ * cambiar justo después del cuadro anterior: en un equipo lento basta con uno.
+ */
+const turning = (
+  { turnedSince, seenAt }: Judging,
+  turned: boolean,
+  atMs: number,
+): { turnedSince: number | null; lasted: boolean } => {
+  const since = turned ? (turnedSince ?? seenAt) : null;
+  return {
+    turnedSince: since,
+    lasted: since !== null && atMs - since >= TURN_MS,
+  };
+};
 
 /** Anota una decisión sobre el intento en curso. */
 const call = (state: Judging, fault: Fault | null, atMs: number): Judging => ({
@@ -101,13 +117,16 @@ const go = (
   const turned =
     travel <= next.farthest - movement.turns &&
     (counted || travel <= movement.begins);
-  // Pudo empezar justo después del cuadro anterior: en un equipo lento basta con uno.
-  const turnedSince = turned ? (state.turnedSince ?? state.seenAt) : null;
-  const lasted = turnedSince !== null && atMs - turnedSince >= TURN_MS;
+  const { turnedSince, lasted } = turning(state, turned, atMs);
 
   // Quien apenas bajó puede quedar de pie sin haber regresado tanto.
   if (atStart || lasted) {
-    const back: Judging = { ...next, phase: 'returning', nearest: travel };
+    const back: Judging = {
+      ...next,
+      phase: 'returning',
+      nearest: travel,
+      turnedSince: null,
+    };
     const judged =
       next.reached || !next.fits ? back : call(back, 'short', atMs);
     return atStart ? comeBack(movement, judged, reading, atMs) : judged;
@@ -150,12 +169,14 @@ const comeBack = (
   }
 
   // Con los codos aún estirados no ha bajado: lo que brinca es la medida.
-  if (state.reached && reading.atStandard) {
+  if (state.reached && reading.atStandard && state.turnedSince === null) {
     return { ...state, nearest: Infinity };
   }
 
   const nearest = Math.min(state.nearest, reading.travel);
-  if (reading.travel < nearest + movement.turns) return { ...state, nearest };
+  const again = reading.travel >= nearest + movement.turns;
+  const { turnedSince, lasted } = turning(state, again, atMs);
+  if (!lasted) return { ...state, nearest, turnedSince };
 
   if (movement.countsAt === 'start') {
     const judged = pending ? call(state, 'unfinished', atMs) : state;

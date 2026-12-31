@@ -1,40 +1,33 @@
 import type { Cue } from './copy';
 import { createRecorder } from './recordings/recording';
-import {
-  type Call,
-  countValid,
-  type Judging,
-  startJudging,
-  watch,
-} from './rules/judge';
+import type { Judging } from './rules/judge';
 import { type Movement, unseen } from './rules/movement';
 import type { Pose } from './rules/pose';
-import { createAlbum } from './ui/album';
+import type { Role } from './rules/role';
 import type { PoseReader } from './vision/pose-reader';
 import type { Source } from './vision/source';
 
 /** Lo que cambia en pantalla. Se avisa solo cuando algo es distinto, no por cuadro. */
-export type View = {
+export type View<S extends Judging = Judging> = {
   cue: Cue;
-  calls: readonly Call[];
   slow: boolean;
   done: boolean;
+  /** Lo decidido hasta la última repetición. */
+  state: S;
 };
 
-export type Outcome = {
-  movement: Movement;
-  calls: readonly Call[];
-  photos: readonly string[];
+/** Se queda con los cuadros que prueban cada decisión. */
+export type Album<S extends Judging = Judging> = {
+  /** Recibe cada cuadro y lo guarda si hace falta: quien lo da ya no lo toca. */
+  keep: (frame: ImageBitmap, pose: Pose | null, before: S, after: S) => void;
+  close: (before: S, after: S) => void;
+};
+
+export type Ending<S extends Judging = Judging> = {
+  state: S;
   seconds: number;
   /** Los puntos de la serie, para volverla una prueba. */
   toJson: () => string;
-};
-
-export const FIRST_VIEW: View = {
-  cue: 'start',
-  calls: [],
-  slow: false,
-  done: false,
 };
 
 /** Un aviso dura al menos esto, para que se alcance a leer. */
@@ -46,6 +39,13 @@ const LONGEST_GAP_MS = 1000;
 /** Tiempo para ver la última repetición antes de pasar al resultado. */
 const FAREWELL_MS = 1600;
 
+export const firstView = <S extends Judging>({ start }: Role<S>): View<S> => ({
+  cue: 'start',
+  slow: false,
+  done: false,
+  state: start,
+});
+
 const cueOf = ({ problem, phase }: Judging, current: Cue): Cue => {
   if (problem) return problem;
   if (phase === 'waiting') return 'start';
@@ -53,36 +53,40 @@ const cueOf = ({ problem, phase }: Judging, current: Cue): Cue => {
   return phase === 'ready' && current !== 'moving' ? 'ready' : 'moving';
 };
 
-type SessionOptions = {
+export type SessionOptions<S extends Judging> = {
   movement: Movement;
+  role: Role<S>;
+  album: Album<S>;
   goal: number;
   source: Source;
   reader: PoseReader;
   signal: AbortSignal;
   paint: (frame: ImageBitmap, pose: Pose | null, met: boolean) => void;
-  onView: (view: View) => void;
+  onView: (view: View<S>) => void;
 };
 
-/** Juzga hasta llegar a la meta, hasta que se acabe el video o hasta que lo cierren. */
-export const runSession = async ({
+/** Mira hasta llegar a la meta, hasta que se acabe el video o hasta que lo cierren. */
+export const runSession = async <S extends Judging>({
   movement,
+  role,
+  album,
   goal,
   source,
   reader,
   signal,
   paint,
   onView,
-}: SessionOptions): Promise<Outcome> => {
-  const album = createAlbum(movement, source.isMirrored);
+}: SessionOptions<S>): Promise<Ending<S>> => {
   const recorder = createRecorder();
-  let judging = startJudging();
-  let view = FIRST_VIEW;
+  let state = role.start;
+  let view = firstView(role);
+  let decided = 0;
   let cueSince = -Infinity;
   let readyAt: number | null = null;
   let lastAt: number | null = null;
   let pace = 0;
 
-  const show = (changes: Partial<View>): void => {
+  const show = (changes: Partial<View<S>>): void => {
     view = { ...view, ...changes };
     onView(view);
   };
@@ -106,32 +110,33 @@ export const runSession = async ({
       continue;
     }
 
-    const before = judging;
-    judging = watch(movement, before, look, atMs);
-    album.keep(frame, pose, before, judging);
+    const before = state;
+    state = role.see(before, look, pose, atMs);
+    album.keep(frame, pose, before, state);
     recorder.add(atMs, pose);
-    if (judging.phase === 'ready') readyAt ??= atMs;
+    if (state.phase === 'ready') readyAt ??= atMs;
 
-    const cue = cueOf(judging, view.cue);
+    const cue = cueOf(state, view.cue);
     const urgent = cue === 'ready' || cue === 'moving';
     if (cue !== view.cue && (urgent || atMs - cueSince >= CUE_MS)) {
       cueSince = atMs;
       show({ cue });
     }
-    if (judging.calls !== before.calls) {
-      const done = countValid(judging) >= goal;
-      show({ calls: judging.calls, done });
+    if (role.marks(state).length !== decided) {
+      decided = role.marks(state).length;
+      const done = role.count(state) >= goal;
+      show({ state, done });
       if (done) setTimeout(source.close, FAREWELL_MS);
     }
   }
 
-  album.close();
-  const { calls } = judging;
+  const last = state;
+  state = role.end(last);
+  album.close(last, state);
+  const { calls } = state;
   const endedAt = calls.at(-1)?.atMs ?? readyAt ?? 0;
   return {
-    movement,
-    calls,
-    photos: album.photos,
+    state,
     seconds: Math.round((endedAt - (readyAt ?? endedAt)) / 1000),
     toJson: () =>
       recorder.toJson(

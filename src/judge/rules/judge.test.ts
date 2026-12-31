@@ -102,6 +102,14 @@ describe('una repetición', () => {
     expect(calls(run([...still(), ...deep]))).toEqual(['rep']);
   });
 
+  it('un brinco al ir terminando no es volver a empezar', () => {
+    // El 0.45 suelto: la cadera mal puesta en un cuadro, ya casi de pie.
+    const deep = path(0.4, 1, 0.5, 0.2, 0.15, 0.45, 0.15, 0);
+    expect(calls(run([...still(), ...deep]))).toEqual(['rep']);
+    const shallow = path(0.4, 0.7, 0.5, 0.2, 0.15, 0.45, 0.15, 0);
+    expect(calls(run([...still(), ...shallow]))).toEqual(['short']);
+  });
+
   it('no vale si empieza la siguiente sin terminar esta', () => {
     const twice = path(0.4, 1, 0.5, 0.3, 0.2, 0.6, 1, 0.5, 0);
     expect(calls(run([...still(), ...twice]))).toEqual(['unfinished', 'rep']);
